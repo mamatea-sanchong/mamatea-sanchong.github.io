@@ -7,7 +7,11 @@
  *   LINE_TOKEN   LINE Messaging API 的 Channel access token（長期）
  *   NOTIFY_TO    要收通知的 LINE userId（U 開頭）或群組 groupId（C 開頭），可用逗號隔開放多個
  *   BIND_CODE    （選填）想把通知改送到群組時用的暗號，例如 shennong-2026
+ *   NOTIFY_EMAIL （選填）LINE 送不出去時改寄到這個 Email，可用逗號隔開放多個；沒填就寄給部署這個程式的 Google 帳號
  *   （SECRET 會自動產生，用來保護「接單」連結，不用自己填）
+ *
+ * LINE 免費額度（每月 200 則）用完或 LINE 出問題時，訂單會改寄 Email，不會漏掉。
+ * 本月用量到 80%、100% 時，LINE 和 Email 各提醒一次；每天開店前的摘要也會附上本月用量。
  *
  * 接單流程：LINE 通知卡片上有「接單／無法接單」按鈕 → 店員按了 → 試算表「處理狀態」寫入「已接單」
  * → 客人的訂單頁面自動顯示「已接單」。飲料做好按「完成」，客人會看到「可以來取餐／已出發」。
@@ -36,6 +40,8 @@ var WD = ['日', '一', '二', '三', '四', '五', '六'];
 var HOURS = { 1: '11:00', 2: '11:00', 3: '11:00', 4: '11:00', 5: '11:00', 6: '12:00' };
 var REMIND_AFTER = 10, REMIND_WITHIN = 90, SUMMARY_BEFORE = 30;  // 分鐘
 var READY_BEFORE = 15;  // 預訂單（取餐前 1 小時以上下的單）已接單的，取餐前幾分鐘再提醒一次「該做了」
+// 防灑單：RATE_WINDOW 分鐘內，同一支電話最多 RATE_PER_TEL 張、全站最多 RATE_ALL 張（真的生意很好被擋到，就把數字調大）
+var RATE_WINDOW = 10, RATE_PER_TEL = 3, RATE_ALL = 15;
 
 function doGet(e) {
   var q = (e && e.parameter) || {};
@@ -57,11 +63,12 @@ function submitOrder(o) {
   var err = checkOrder_(o) || checkTime_(o);
   if (err) return { ok: false, error: err };
 
-  var lock = LockService.getScriptLock();
+  var lock = LockService.getScriptLock(), orderNo, token, row;
   lock.waitLock(10000);
   try {
+    var limited = rateLimit_(o.tel);
+    if (limited) return { ok: false, error: limited };
     var sheet = getSheet_();
-    var tz = 'Asia/Taipei';
     var now = new Date();
     // 編號用「取餐日」：明天取的單是明天的日期，店員當天好找
     var prefix = String(o.day).slice(5, 7) + String(o.day).slice(8, 10) + '-';
@@ -69,20 +76,53 @@ function submitOrder(o) {
     var maxNo = 0, lastRow = sheet.getLastRow();
     if (lastRow >= 2) sheet.getRange(Math.max(2, lastRow - 499), 1, lastRow - Math.max(2, lastRow - 499) + 1, 1).getValues()
       .forEach(function (r) { var x = String(r[0]); if (x.indexOf(prefix) === 0) maxNo = Math.max(maxNo, Number(x.slice(prefix.length)) || 0); });
-    var orderNo = prefix + ('00' + (maxNo + 1)).slice(-3);
+    orderNo = prefix + ('00' + (maxNo + 1)).slice(-3);
 
-    var cups = o.items.reduce(function (s, l) { return s + l.qty; }, 0);
+    var cups = o.items.reduce(function (s, l) { return s + (Number(l.qty) || 0); }, 0);
     var itemsTxt = o.items.map(function (l) { return l.name + ' ×' + l.qty + '（' + l.opts + '）單價 $' + l.unit; }).join('\n');
-    var token = Utilities.getUuid().replace(/-/g, '').slice(0, 12);
-    var notified = pushLine_([orderCard_(o, orderNo)]);
+    token = Utilities.getUuid().replace(/-/g, '').slice(0, 12);
     var promo = (o.discount ? (o.promo || '優惠') + ' −' + o.discount + '　' : '') + (o.code ? '碼:' + o.code + '　' : '') + (Number(o.bags) > 0 ? '塑膠袋×' + Number(o.bags) : '');
 
-    sheet.appendRow([orderNo, now, o.mode, o.day, o.time, o.name, "'" + o.tel, o.company, o.addr, o.dist,
-                     itemsTxt, cups, o.total, o.note || '', notified ? '已通知' : '未通知', '', '', token, promo.trim(), '']);
-    return { ok: true, orderNo: orderNo, notified: notified, token: token };
+    // 客人打的字一律用 safe_ 包起來，開頭是 = + - @ 也不會被試算表當成公式
+    sheet.appendRow([orderNo, now, safe_(o.mode), o.day, o.time, safe_(o.name, 40), "'" + String(o.tel).slice(0, 60), safe_(o.company, 60),
+                     safe_(o.addr, 200), safe_(o.dist, 30), safe_(itemsTxt, 5000), cups, Number(o.total), safe_(o.note, 500),
+                     '通知中', '', '', token, safe_(promo.trim(), 200), '']);
+    row = sheet.getLastRow();
   } finally {
     lock.releaseLock();
   }
+  // 先存進試算表再通知：LINE 送不出去會改寄 Email
+  var via = pushLine_([orderCard_(o, orderNo)], orderMail_(o, orderNo));
+  sheet.getRange(row, COL_NOTIFY).setValue(via === 'line' ? '已通知' : via === 'email' ? '已寄 Email' : '未通知');
+  return { ok: true, orderNo: orderNo, notified: !!via, token: token };
+}
+
+/** 存進試算表的文字：開頭是 = + - @ 的前面加 '，避免被當成公式；順便限制長度 */
+function safe_(s, max) {
+  s = String(s == null ? '' : s).slice(0, max || 100);
+  return /^[=+\-@\t\r]/.test(s) ? "'" + s : s;
+}
+
+/** 防灑單：同一支電話、全站在 RATE_WINDOW 分鐘內的單數有上限。被擋回傳錯誤訊息，沒擋回傳 '' */
+function rateLimit_(tel) {
+  var c = CacheService.getScriptCache(), now = Date.now(), win = RATE_WINDOW * 60000;
+  var recent = function (k) {
+    try { return JSON.parse(c.get(k) || '[]').filter(function (t) { return now - t < win; }); } catch (e) { return []; }
+  };
+  var key = 'rl:' + telDigits_(tel), mine = recent(key), all = recent('rl:all');
+  if (mine.length >= RATE_PER_TEL) return '剛剛已經送出好幾張單，請稍等幾分鐘再下單';
+  if (all.length >= RATE_ALL) {
+    if (!c.get('rl:warned')) {
+      c.put('rl:warned', '1', RATE_WINDOW * 60);
+      pushLine_('⚠️ ' + RATE_WINDOW + ' 分鐘內收到 ' + RATE_ALL + ' 張以上的線上訂單，之後的單暫時擋下，請客人打電話訂購。\n' +
+        '如果不是真的生意，可能有人惡意灑單，請看一下試算表。真的太忙也可以把 Code.gs 的 RATE_ALL 調大。');
+    }
+    return '目前線上訂單太多，請直接打電話訂購';
+  }
+  mine.push(now); all.push(now);
+  c.put(key, JSON.stringify(mine), RATE_WINDOW * 60);
+  c.put('rl:all', JSON.stringify(all), RATE_WINDOW * 60);
+  return '';
 }
 
 function checkOrder_(o) {
@@ -140,9 +180,9 @@ function orderCard_(o, no) {
   body.push(T('共 ' + cups + ' 杯　合計 $' + o.total, { weight: 'bold', size: 'lg', margin: 'md' }));
   if (o.note) body.push(T('📝 客人備註：' + o.note, { color: '#a8322a', weight: 'bold', margin: 'md' }));
   if (o.addr) body.push(T('📍 ' + (o.company ? o.company + '　' : '') + o.addr + '（' + o.dist + '）', { size: 'sm', margin: 'md' }));
-  var staffUrl = WEB_URL + '?a=staff&no=' + encodeURIComponent(no) + '&k=' + staffKey_(no);
+  var staffUrl = staffUrl_(no);
   // 店員只用 LINE：接單、做好了都是按一下就完成；無法接單或要看細節才進接單頁
-  var setUrl = function (st) { return WEB_URL + '?a=set&no=' + encodeURIComponent(no) + '&k=' + staffKey_(no) + '&s=' + encodeURIComponent(st); };
+  var setUrl = function (st) { return setUrl_(no, st); };
   var footer = [
     { type: 'box', layout: 'horizontal', spacing: 'sm', contents: [
       { type: 'button', style: 'primary', color: '#3e5b45', action: { type: 'uri', label: '✅ 接單', uri: setUrl('已接單') } },
@@ -158,6 +198,26 @@ function orderCard_(o, no) {
         T(when, { weight: 'bold', size: 'xl' }), T('訂單 ' + no + '｜' + o.name + ' ' + o.tel, { size: 'sm', color: '#555555' })] },
       body: { type: 'box', layout: 'vertical', contents: body },
       footer: { type: 'box', layout: 'vertical', spacing: 'sm', contents: footer } } };
+}
+
+function staffUrl_(no) { return WEB_URL + '?a=staff&no=' + encodeURIComponent(no) + '&k=' + staffKey_(no); }
+function setUrl_(no, st) { return WEB_URL + '?a=set&no=' + encodeURIComponent(no) + '&k=' + staffKey_(no) + '&s=' + encodeURIComponent(st); }
+
+/** LINE 送不出去時寄的 Email：內容和 LINE 卡片一樣，按鈕改成連結 */
+function orderMail_(o, no) {
+  var cups = o.items.reduce(function (s, l) { return s + (Number(l.qty) || 0); }, 0);
+  return '🧋 新的線上訂單 ' + no + '\n' +
+    dayWord_(o.day) + ' ' + o.time + ' ' + o.mode + '\n' +
+    o.name + '　' + o.tel + (o.addr ? '\n📍 ' + (o.company ? o.company + '　' : '') + o.addr + '（' + o.dist + '）' : '') + '\n\n' +
+    o.items.map(function (l) { return l.name + ' ×' + l.qty + '（' + l.opts + '）$' + l.unit * l.qty; }).join('\n') + '\n' +
+    (Number(o.bags) > 0 ? '塑膠袋 ×' + Number(o.bags) + '　$' + Number(o.bagFee) + '\n' : '') +
+    (o.discount ? '優惠：' + (o.promo || '優惠') + '　−$' + o.discount + '\n' : '') +
+    (o.code ? '優惠碼：' + o.code + '\n' : '') +
+    '共 ' + cups + ' 杯　合計 $' + o.total + '\n' +
+    (o.note ? '📝 客人備註：' + o.note + '\n' : '') + '\n' +
+    '✅ 接單：' + setUrl_(no, '已接單') + '\n\n' +
+    '🧋 做好了：' + setUrl_(no, '已完成') + '\n\n' +
+    '❌ 無法接單／📄 看明細：' + staffUrl_(no);
 }
 
 function staffKey_(no) {
@@ -315,7 +375,7 @@ function staffSet(no, key, status, reason) {
     if (!row) return '找不到訂單';
     if (String(sheet.getRange(row, COL_STATUS).getDisplayValue()).trim() === '已取消') return '客人已經取消這張單了，不用做。';
     sheet.getRange(row, COL_STATUS, 1, 2).setValues([[status, "'" + Utilities.formatDate(new Date(), TZ, 'M/d HH:mm')]]);
-    sheet.getRange(row, COL_REASON).setValue(status === '無法接單' ? String(reason || '').slice(0, 60) : '');
+    sheet.getRange(row, COL_REASON).setValue(status === '無法接單' ? safe_(reason, 60) : '');
     return '✔ 已設定為「' + status + '」，客人在網站上會看到。';
   } finally {
     lock.releaseLock();
@@ -390,9 +450,13 @@ function tick() {
       pushLine_('☀️ 今天的線上訂單：' + list.length + ' 張，共 ' + cups + ' 杯，最早 ' + list[0][4] + '。' +
         (waiting ? '\n⚠️ 還有 ' + waiting + ' 張沒接單。' : '') + '\n' +
         list.map(function (v) { return v[4] + ' ' + v[2] + '　' + v[5] + '　' + v[11] + ' 杯'; }).join('\n') +
-        '\n\n📋 今日訂單：' + WEB_URL + '?a=today&k=' + staffKey_('today'));
+        '\n\n📋 今日訂單：' + WEB_URL + '?a=today&k=' + staffKey_('today') + quotaLine_());
     }
   }
+  // 每小時查一次本月 LINE 用量，快用完時提醒
+  var hourKey = today + tz('HH');
+  if (p.getProperty('QCHK') !== hourKey) { p.setProperty('QCHK', hourKey); checkQuota_(); }
+
   // 2) 漏單提醒：下單超過 REMIND_AFTER 分鐘還沒人接，而且取餐時間在 REMIND_WITHIN 分鐘內（每張只提醒一次）
   var sheet = getSheet_(), last = sheet.getLastRow();
   if (last < 2) return;
@@ -455,26 +519,77 @@ function setup() {
   Logger.log('完成：處理狀態下拉選單、顏色、每 5 分鐘排程都設定好了。今日訂單頁：' + WEB_URL + '?a=today&k=' + staffKey_('today'));
 }
 
-/** 推播到 LINE；text 可以是文字，或 LINE 訊息物件的陣列。沒設定或失敗回傳 false（訂單照樣存進試算表） */
-function pushLine_(text) {
+/**
+ * 推播到 LINE；text 可以是文字，或 LINE 訊息物件的陣列。
+ * LINE 沒設定或送不出去（例如本月免費額度用完）→ 改寄 Email，內容是 mailText（沒給就用訊息文字）；mailText 給 false 就不寄。
+ * 回傳 'line'、'email'，或 ''（都失敗；訂單照樣存進試算表）
+ */
+function pushLine_(text, mailText) {
   var p = PropertiesService.getScriptProperties();
   var token = p.getProperty('LINE_TOKEN');
   var to = (p.getProperty('NOTIFY_TO') || '').split(',').map(function (s) { return s.trim(); }).filter(String);
-  if (!token || !to.length) return false;
   var messages = Array.isArray(text) ? text : [{ type: 'text', text: String(text).slice(0, 4900) }];
-  var ok = false;
-  to.forEach(function (id) {
+  var ok = false, why = !token || !to.length ? 'LINE 還沒設定好（LINE_TOKEN / NOTIFY_TO）' : '';
+  if (!why) to.forEach(function (id) {
     try {
       var res = UrlFetchApp.fetch('https://api.line.me/v2/bot/message/push', {
         method: 'post', contentType: 'application/json', muteHttpExceptions: true,
         headers: { Authorization: 'Bearer ' + token },
         payload: JSON.stringify({ to: id, messages: messages })
       });
-      if (res.getResponseCode() === 200) ok = true;
-      else console.error('LINE push ' + res.getResponseCode() + ' ' + res.getContentText());
-    } catch (e) { console.error(e); }
+      var code = res.getResponseCode();
+      if (code === 200) ok = true;
+      else {
+        console.error('LINE push ' + code + ' ' + res.getContentText());
+        why = code === 429 ? '本月 LINE 免費通知額度用完了（或傳太快）' : code === 401 ? 'LINE_TOKEN 失效' : 'LINE 回應錯誤 ' + code;
+      }
+    } catch (e) { console.error(e); why = 'LINE 連線失敗'; }
   });
-  return ok;
+  if (ok) return 'line';
+  if (mailText === false) return '';
+  var body = mailText || messages.map(function (m) { return m.text || m.altText || ''; }).join('\n\n');
+  return sendMail_(body.split('\n')[0], body + '\n\n──────\n這封信是因為 LINE 通知沒送出去：' + why + '。') ? 'email' : '';
+}
+
+/** 寄 Email 給店長（NOTIFY_EMAIL，沒填就寄給部署這個程式的帳號）。成功回傳 true */
+function sendMail_(subject, body) {
+  try {
+    var to = PropertiesService.getScriptProperties().getProperty('NOTIFY_EMAIL') || Session.getEffectiveUser().getEmail();
+    if (!to) return false;
+    MailApp.sendEmail(to, String(subject).slice(0, 200), body);
+    return true;
+  } catch (e) { console.error('Email 失敗 ' + e); return false; }
+}
+
+/** 本月 LINE 用量：{ used, limit }；沒有上限的方案 limit 是 0；查不到回傳 null */
+function lineQuota_() {
+  var token = PropertiesService.getScriptProperties().getProperty('LINE_TOKEN');
+  if (!token) return null;
+  try {
+    var get = function (path) {
+      var r = UrlFetchApp.fetch('https://api.line.me/v2/bot/message/' + path, { muteHttpExceptions: true, headers: { Authorization: 'Bearer ' + token } });
+      return r.getResponseCode() === 200 ? JSON.parse(r.getContentText()) : null;
+    };
+    var q = get('quota'), c = get('quota/consumption');
+    if (!q || !c) return null;
+    return { used: Number(c.totalUsage) || 0, limit: q.type === 'limited' ? Number(q.value) || 0 : 0 };
+  } catch (e) { console.error(e); return null; }
+}
+
+/** 本月用量到 80%、100% 各提醒一次（LINE ＋ Email） */
+function checkQuota_() {
+  var q = lineQuota_();
+  if (!q || !q.limit) return;
+  var level = q.used >= q.limit ? 100 : q.used >= q.limit * 0.8 ? 80 : 0;
+  if (!level) return;
+  var p = PropertiesService.getScriptProperties(), month = Utilities.formatDate(new Date(), TZ, 'yyyy-MM');
+  if (p.getProperty('QWARN' + level) === month) return;
+  p.setProperty('QWARN' + level, month);
+  var text = level === 100
+    ? '🚨 本月 LINE 免費通知已經用完（' + q.used + ' / ' + q.limit + ' 則）。\n下個月 1 號以前，新的線上訂單會改寄 Email，請記得看信箱。\n要繼續用 LINE 收通知，可以到 LINE Official Account Manager 升級方案。'
+    : '⚠️ 本月 LINE 免費通知已用 ' + q.used + ' / ' + q.limit + ' 則，剩 ' + (q.limit - q.used) + ' 則。\n用完後新的線上訂單會改寄 Email，不會漏單，但請記得看信箱。';
+  pushLine_(text, false);
+  sendMail_(text.split('\n')[0], text);
 }
 
 /**
@@ -528,6 +643,19 @@ function getSheet_() {
 
 /** 設定完在編輯器裡按「執行」跑這個，店長的 LINE 應該會收到一則測試訊息 */
 function testLine() {
-  var ok = pushLine_('✅ 線上訂購通知測試：設定成功');
-  Logger.log(ok ? '成功，請看 LINE' : '失敗，請檢查 LINE_TOKEN 和 NOTIFY_TO');
+  var ok = pushLine_('✅ 線上訂購通知測試：設定成功', false);
+  var q = lineQuota_();
+  Logger.log((ok ? '成功，請看 LINE' : '失敗，請檢查 LINE_TOKEN 和 NOTIFY_TO') + (q ? '。本月已用 ' + q.used + (q.limit ? ' / ' + q.limit : '') + ' 則' : ''));
+}
+
+/** 這版第一次貼上時跑這個：授權寄信，並寄一封測試信（LINE 送不出去時，訂單會寄到這個信箱） */
+function testEmail() {
+  var ok = sendMail_('✅ 線上訂購 Email 備援測試', '收到這封信，表示 LINE 送不出去時，訂單會改寄到這個信箱。');
+  Logger.log(ok ? '成功，請看信箱' : '失敗，請檢查 NOTIFY_EMAIL');
+}
+
+/** 今日摘要最後一行：本月 LINE 用量 */
+function quotaLine_() {
+  var q = lineQuota_();
+  return q && q.limit ? '\n📊 本月 LINE 通知已用 ' + q.used + ' / ' + q.limit + ' 則' : '';
 }
