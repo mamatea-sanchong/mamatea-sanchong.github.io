@@ -7,6 +7,8 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=LXGW+WenKai+TC:wght@400;700&family=Noto+Serif+TC:wght@400;600;700&display=swap">
+<!-- 文楷 TC 的「半」是台灣標準手寫體，看起來像錯字；只把「半」這一個字換成 Klee One（文楷的原型字體）的寫法 -->
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Klee+One:wght@400;600&text=%E5%8D%8A&display=swap">
 <style>
 /* Layout: one quiet column like a tea-house leaflet; a vertical-set hero line is the single bold move, everything else is rules and whitespace */
 :root{
@@ -22,7 +24,7 @@
   --band:#efe9dd;                            /* 區塊交替底色：淡茶 */
   --c0:#8a5a2b; --c1:#6f8a5a; --c2:#c9a77c; --c3:#a2714a; --c4:#d9c7a5;  /* 分類色點：原茶／特調／鮮奶茶／奶茶／奶蓋 */
   /* 全站用楷體（霞鶩文楷，手機電腦都會載入）；只有填寫欄位用黑體 */
-  --serif:"LXGW WenKai TC","BiauKai","DFKai-SB","標楷體","Kaiti TC",KaiTi,"Noto Serif TC",serif;
+  --serif:"Klee One","LXGW WenKai TC","BiauKai","DFKai-SB","標楷體","Kaiti TC",KaiTi,"Noto Serif TC",serif;
   --sans:"PingFang TC","Noto Sans TC","Microsoft JhengHei",system-ui,sans-serif;
 }
 @media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
@@ -206,6 +208,9 @@ section .sec-h span{color:var(--ac,var(--muted))}
 .ono{color:inherit;text-decoration:underline;text-underline-offset:3px;font-weight:600}
 .od-info{font-size:15px;margin:10px 0}
 .od-items{white-space:pre-wrap;font:inherit;font-size:14px;line-height:1.7;background:var(--bg);border:1px solid var(--rule);padding:12px;border-radius:6px;margin:10px 0}
+.done .remind{background:var(--amber);color:var(--amber-ink);text-align:left;padding:14px 16px;margin:14px 0 4px;border-radius:2px;font-size:16px;line-height:1.6}
+.done .remind b{font-weight:700}
+.done .remind .t{display:block;font-size:19px;letter-spacing:.04em;margin-bottom:2px}
 .done .when{font-size:18px;margin-block:16px 4px}
 .done .pay{text-align:left;font-size:14px}
 .done details.rcpt{text-align:left;border-top:1px solid var(--rule);border-bottom:1px solid var(--rule);padding:12px 0;margin-block:14px}
@@ -362,6 +367,7 @@ section .sec-h h2::before{width:.78em;height:.78em;border-radius:0;vertical-alig
     <table class="hours" id="hours"></table>
     <div class="addr">
       <div id="addrTxt"></div>
+      <div id="addrTel" style="white-space:nowrap"></div>
       <div><a id="mapLink" href="#" target="_blank" rel="noopener" data-en="Open in Google Maps →">在 Google 地圖開啟 →</a></div>
     </div>
   </section>
@@ -404,6 +410,8 @@ function optsT(o){
   if (!EN()) return o;
   return o.split('／').map(function(x){ return x.charAt(0)==='加' && S.en[x.slice(1)] ? '+ ' + S.en[x.slice(1)] : N(x); }).join(' / ');
 }
+function delivTimeZh(){ return S.deliveryLatestNote ? S.deliveryLatestNote.replace('來電安排', '來電安排（' + S.phone + '）') : ''; }
+function delivTimeEn(){ return S.deliveryLatestNoteEn ? ' ' + S.deliveryLatestNoteEn.replace('call ahead', 'call ahead (' + S.phone + ')') : ''; }
 function applyStatic(){
   if (S.deliveryOff){
     // 外送暫停：選單拿掉「外送」、取餐方式只剩自取就不顯示選項、外送區塊改叫「訂購須知」
@@ -480,8 +488,8 @@ function renderStatic(){
   var dl = S.delivery, p = S.preorder;
   $('rules').innerHTML = [
     S.deliveryOff ? [T('外送','Delivery'), T('外送暫停中，網站目前只接受到店自取。大量訂購請打 ' + S.phone + ' 討論。', 'Delivery is paused for now — online orders are pickup only. For large orders, please call ' + S.phone + '.')] :
-    [T('外送','Delivery'), T(dl.baseKm + ' 公里內滿 $' + dl.baseMin + ' 外送，每多 1 公里低消加 $' + dl.stepPerKm + '（以飲料原價計算）。超過 ' + dl.maxKm + ' 公里，建議來電確認（' + S.phone + '）。',
-      'Minimum $' + dl.baseMin + ' within ' + dl.baseKm + ' km, +$' + dl.stepPerKm + ' for each extra km (counted at full price). Over ' + dl.maxKm + ' km, please call us (' + S.phone + ').')],
+    [T('外送','Delivery'), T(dl.baseKm + ' 公里內滿 $' + dl.baseMin + ' 外送，每多 1 公里低消加 $' + dl.stepPerKm + '（以飲料原價計算）。超過 ' + dl.maxKm + ' 公里，建議來電確認（' + S.phone + '）。' + delivTimeZh(),
+      'Minimum $' + dl.baseMin + ' within ' + dl.baseKm + ' km, +$' + dl.stepPerKm + ' for each extra km (counted at full price). Over ' + dl.maxKm + ' km, please call us (' + S.phone + ').' + delivTimeEn())],
     [T('預購','Pre-order'), T('前一天 ' + p.cutoff + ' 前預購滿 ' + p.cups + ' 杯，整筆打 ' + zhZhe(p.rate) + '，網站下單自動計算。',
       'Order ' + p.cups + '+ cups by ' + p.cutoff + ' the day before and get ' + enOff(p.rate) + ' — applied automatically.')],
     [T('自取','Pickup'), T('不限杯數，選好時間到店直接取。', 'No minimum. Pick a time and collect at the shop.')],
@@ -494,7 +502,8 @@ function renderStatic(){
     rows += '<tr' + (i===today?' class="today"':'') + '><td>' + T('星期' + WD[i], WDE[i]) + (i===today ? ' <span class="tag ' + (on ? 'on' : '') + '">' + (on ? T('營業中','Open') : !h ? T('今天公休','Closed today') : now < toMin(h[0]) ? T('還沒開門','Not open yet') : T('已打烊','Closed now')) + '</span>' : '') + '</td><td>' + (hh ? hh[0] + ' – ' + hh[1] : T('公休','Closed')) + '</td></tr>';
   });
   $('hours').innerHTML = rows;
-  $('addrTxt').textContent = T(S.address, S.addressEn || S.address) + '　' + S.phone;
+  $('addrTxt').textContent = T(S.address, S.addressEn || S.address);
+  $('addrTel').textContent = S.phone;
   $('mapLink').href = S.mapUrl;
   $('foot').textContent = T(S.storeName + ' ' + S.branch, (S.storeNameEn || S.storeName) + ' · ' + (S.branchEn || S.branch));
   $('demoNote').hidden = !!S.orderEndpoint;
@@ -677,9 +686,14 @@ function bestDeal(){
       // bogo＝買一送一（較便宜的那杯免費）；cat 限定品類；max 每單最多幾杯
       var free = p.type === 'bogo', got = 0;
       var u = []; cart.forEach(function(l){ if (p.cat && catOf(l.name) !== p.cat) return; for (var i = 0; i < l.qty; i++) u.push({ name: l.name, p: unitOfLine(l) }); });
-      u.sort(function(a,b){ return b.p - a.p; });
+      // 第二杯半價：N 杯裡最便宜的 floor(N/2) 杯半價（例：4 杯 → 最便宜的 2 杯半價）
+      // 買一送一：照價格排好，每兩杯一組，送較便宜的那杯
+      var pick = [];
+      if (free){ u.sort(function(a,b){ return b.p - a.p; }); for (var j = 1; j < u.length; j += 2) pick.push(u[j]); }
+      else { u.sort(function(a,b){ return a.p - b.p; }); pick = u.slice(0, Math.floor(u.length / 2)); }
+      u = pick;
       var agg = [], at = {};
-      for (var i = 1; i < u.length; i += 2){
+      for (var i = 0; i < u.length; i++){
         if (p.max && got >= p.max) break; got++;
         var h = free ? u[i].p : Math.floor(u[i].p/2), k = u[i].name + '|' + u[i].p;
         off += h;
@@ -767,8 +781,11 @@ function slotsFor(ds){
   var d = new Date(ds + 'T00:00:00'), h = S.hours[d.getDay()];
   if (!h) return [];
   // 最晚的取餐／外送時間：店員在店裡到幾點（staffUntil，例：週一、四 14:30），沒寫就是打烊時間
-  var start = toMin(h[0]) + 30, end = toMin((S.staffUntil || {})[d.getDay()] || h[1]);
+  var off = (S.firstSlotAfterOpen || {})[d.getDay()];
+  var start = toMin(h[0]) + (off != null ? off : 30), end = toMin((S.staffUntil || {})[d.getDay()] || h[1]);
   if (mode() === '團購') end = Math.min(end, toMin(S.groupLatest));
+  var dLate = (S.deliveryLatest || {})[d.getDay()];
+  if (mode() === '外送' && dLate) end = Math.min(end, toMin(dLate));   // 週一到五外送只到 14:30
   var now = new Date();
   if (ds === ymd(now)){
     var nowMin = now.getHours()*60 + now.getMinutes(), cut = (S.sameDayCutoff || {})[d.getDay()];
@@ -808,8 +825,8 @@ function renderMode(){
   $('deliveryFields').hidden = m === '自取';
   $('companyField').hidden = m !== '外送';
   $('modeHint').textContent = m === '自取' ? (S.deliveryOff ? T('目前只接受到店自取（外送暫停中），不限杯數。', 'Pickup only for now (delivery is paused). No minimum.') : T('到店自取不限杯數。','Pickup has no minimum.'))
-    : T(d.baseKm + ' 公里內滿 $' + d.baseMin + '，每多 1 公里低消加 $' + d.stepPerKm + '（以原價計算）；超過 ' + d.maxKm + ' 公里，建議來電確認。',
-        'Minimum $' + d.baseMin + ' within ' + d.baseKm + ' km, +$' + d.stepPerKm + ' per extra km (at full price). Over ' + d.maxKm + ' km, please call us.');
+    : T(d.baseKm + ' 公里內滿 $' + d.baseMin + '，每多 1 公里低消加 $' + d.stepPerKm + '（以原價計算）；超過 ' + d.maxKm + ' 公里，建議來電確認。' + delivTimeZh(),
+        'Minimum $' + d.baseMin + ' within ' + d.baseKm + ' km, +$' + d.stepPerKm + ' per extra km (at full price). Over ' + d.maxKm + ' km, please call us.' + delivTimeEn());
   $('payHint').textContent = T('付款：', 'Payment: ') + payText(m);
   renderDays();
 }
@@ -999,6 +1016,10 @@ function showDone(o, r){
   lsSet('lastOrder', { at: Date.now(), lines: o.items.map(function(l){ return { name: l.name, opts: l.opts, qty: l.qty }; }) });
   $('bar').hidden = true;
   $('app').innerHTML = '<div class="done"><div class="lbl">' + T('訂單編號','Order number') + '</div><div class="no">' + esc(r.orderNo) + '</div>' +
+    // 醒目提醒：客人常常不會注意小字，所以放在編號正下方、用底色框和粗體
+    (r.token ? '<div class="remind"><b class="t">' + T('📌 請記得回來看「接單狀態」', '📌 Remember to check back for the status') + '</b>' +
+      T('<b>請截圖保存這個畫面。</b>店家按下接單後，這裡會顯示「已接單」。之後也可以到網站「查訂單」，輸入訂單編號 <b>' + esc(r.orderNo) + '</b> 或電話查詢。',
+        '<b>Please take a screenshot.</b> Once we accept your order, this page will show "Accepted". You can also check anytime under "Order status" with order number <b>' + esc(r.orderNo) + '</b> or your phone number.') + '</div>' : '') +
     (r.notified && !r.token
       ? '<p>' + T('店裡已經收到訂單。' + (o.mode==='自取' ? '請在 ' + esc(o.dayLabel) + ' ' + esc(o.time) + ' 到店取餐。' : '會照時間送到。') + '要改單請打 ' + esc(S.phone) + '。',
           'We\'ve received your order. ' + (o.mode==='自取' ? 'Please pick it up ' + esc(o.dayLabelEn) + ' ' + esc(o.time) + '.' : 'We\'ll deliver it on time.') + ' To make changes, call ' + esc(S.phone) + '.') + '</p>'
@@ -1010,8 +1031,7 @@ function showDone(o, r){
         '<p class="hint">' + T('要改單請打 ' + esc(S.phone) + '。', 'To make changes, call ' + esc(S.phone) + '.') + '</p>'
       : '<p>' + T('還差一步：請按下面的按鈕，用 LINE 把訂單傳給店長，或直接打 ' + esc(S.phone) + '。', 'One more step: tap the button below to send your order to us on LINE, or call ' + esc(S.phone) + '.') + '</p>' +
         '<a class="btn line block" href="https://line.me/R/msg/text/?' + encodeURIComponent(text) + '" target="_blank" rel="noopener">' + T('用 LINE 傳訂單給店長','Send order on LINE') + '</a>') +
-    (r.token ? '<p class="hint">' + T('之後可以在網站「查訂單」輸入訂單編號或電話，查詢狀態。', 'You can check the status anytime under "Order status" with your order number or phone number.') + '</p>' : '') +
-    '<p class="hint">' + T('建議截圖保存這個畫面，訂單編號查詢時會用到。', 'Tip: take a screenshot to keep your order number.') + '</p>' +
+    (r.token ? '' : '<p class="hint">' + T('建議截圖保存這個畫面，訂單編號查詢時會用到。', 'Tip: take a screenshot to keep your order number.') + '</p>') +
     '<p class="pay">' + T('付款：', 'Payment: ') + esc(payText(o.mode)) + '</p>' +
     '<details class="rcpt"' + (r.notified ? '' : ' open') + '><summary>' + T('看訂單明細', 'Order details') + '（' + o.items.reduce(function(n,l){ return n + l.qty; }, 0) + T(' 杯，$', ' cups, $') + o.total + '）</summary>' +
       '<div style="margin-top:12px">' + receiptHtml(o, r.orderNo) + '</div></details>' +

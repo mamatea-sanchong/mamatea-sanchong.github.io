@@ -8,7 +8,10 @@
  *   NOTIFY_TO    要收通知的 LINE userId（U 開頭）或群組 groupId（C 開頭），可用逗號隔開放多個
  *   BIND_CODE    （選填）想把通知改送到群組時用的暗號，例如 shennong-2026
  *   NOTIFY_EMAIL （選填）LINE 送不出去時改寄到這個 Email，可用逗號隔開放多個；沒填就寄給部署這個程式的 Google 帳號
- *   （SECRET 會自動產生，用來保護「接單」連結，不用自己填）
+ *   （SECRET、KEY_VER 會自動產生，用來保護「接單」「今日訂單」「列印」連結，不用自己填）
+ *
+ * 店員離職、或「今日訂單」連結可能外流時：編輯器選 changeKeys 執行，舊的今日訂單連結和 POS 列印鑰匙就失效，
+ * 執行紀錄會給新的連結（POS 要把新的列印鑰匙貼進 設定.json）。
  *
  * LINE 免費額度（每月 200 則）用完或 LINE 出問題時，訂單會改寄 Email，不會漏掉。
  * 本月用量到 80%、100% 時，LINE 和 Email 各提醒一次；每天開店前的摘要也會附上本月用量。
@@ -30,8 +33,8 @@ var MIN_LEAD = 15;   // 後端最後一道關：取餐時間至少要比現在�
 
 var SHEET_NAME = '訂單';
 var HEADERS = ['訂單編號', '下單時間', '取餐方式', '日期', '時間', '姓名', '電話', '公司', '地址', '距離',
-               '品項', '杯數', '金額', '備註', 'LINE 通知', '處理狀態', '接單時間', '查詢碼', '優惠', '原因'];
-var COL_NOTE = 14, COL_NOTIFY = 15, COL_STATUS = 16, COL_TIME = 17, COL_TOKEN = 18, COL_PROMO = 19, COL_REASON = 20;
+               '品項', '杯數', '金額', '備註', 'LINE 通知', '處理狀態', '接單時間', '查詢碼', '優惠', '原因', '列印'];
+var COL_NOTE = 14, COL_NOTIFY = 15, COL_STATUS = 16, COL_TIME = 17, COL_TOKEN = 18, COL_PROMO = 19, COL_REASON = 20, COL_PRINTED = 21;
 var NCOL = HEADERS.length;
 var STATUSES = ['已接單', '無法接單', '已完成', '已取消'];
 var REASONS = ['品項售完', '這個時段太滿', '超出外送範圍', '今天臨時公休'];
@@ -50,6 +53,8 @@ function doGet(e) {
   if (q.a === 'set') return quickSet_(q.no, q.k, q.s);
   if (q.a === 'today') return todayPage_(q.d, q.k);
   if (q.a === 'cancel') return json_(customerCancel(q.no, q.t));
+  if (q.a === 'print') return json_(printQueue_(q.k));
+  if (q.a === 'printed') return json_(markPrinted_(q.k, q.no));
   return json_({ ok: true, service: '神農店訂單' });
 }
 
@@ -86,7 +91,7 @@ function submitOrder(o) {
     // 客人打的字一律用 safe_ 包起來，開頭是 = + - @ 也不會被試算表當成公式
     sheet.appendRow([orderNo, now, safe_(o.mode), o.day, o.time, safe_(o.name, 40), "'" + String(o.tel).slice(0, 60), safe_(o.company, 60),
                      safe_(o.addr, 200), safe_(o.dist, 30), safe_(itemsTxt, 5000), cups, Number(o.total), safe_(o.note, 500),
-                     '通知中', '', '', token, safe_(promo.trim(), 200), '']);
+                     '通知中', '', '', token, safe_(promo.trim(), 200), '', '']);
     row = sheet.getLastRow();
   } finally {
     lock.releaseLock();
@@ -220,6 +225,11 @@ function orderMail_(o, no) {
     '❌ 無法接單／📄 看明細：' + staffUrl_(no);
 }
 
+/** 「今日訂單」頁的鑰匙：可以看今天以後的所有訂單、改任何一張單的狀態。執行 changeKeys 就換一把 */
+function todayKey_() { return staffKey_('today' + (PropertiesService.getScriptProperties().getProperty('KEY_VER') || '')); }
+/** POS 自動列印專用鑰匙：只能拿待列印的單、標記已印。執行 changeKeys 也會一起換 */
+function printKey_() { return staffKey_('print' + (PropertiesService.getScriptProperties().getProperty('KEY_VER') || '')); }
+
 function staffKey_(no) {
   var p = PropertiesService.getScriptProperties(), secret = p.getProperty('SECRET');
   if (!secret) { secret = Utilities.getUuid() + Utilities.getUuid(); p.setProperty('SECRET', secret); }
@@ -333,7 +343,7 @@ function staffPage_(no, key, m) {
     '<div class="rs" id="rs" style="display:none"><p class="small">選原因，客人在網站上會看到：</p>' +
     REASONS.map(function (r) { return '<button onclick="go(\'無法接單\',\'' + r + '\')">' + r + '</button>'; }).join('') +
     '<button onclick="var r=prompt(\'其他原因（客人會看到）\');if(r)go(\'無法接單\',r)">其他原因…</button></div></div>') +
-    '<p class="small" style="margin-top:24px"><a href="' + WEB_URL + '?a=today&k=' + staffKey_('today') + '">📋 看今天全部訂單</a></p>' +
+    '<p class="small" style="margin-top:24px"><a href="' + WEB_URL + '?a=today&k=' + todayKey_() + '">📋 看今天全部訂單</a></p>' +
     '<script>function go(s,r){document.getElementById("st").textContent="處理中…";document.getElementById("acts").style.display="none";' +
     'document.querySelectorAll(".rs").forEach(function(e){e.style.display="none"});window.scrollTo(0,0);' +
     'google.script.run.withSuccessHandler(function(m){document.getElementById("st").textContent=m}).staffSet(' +
@@ -367,7 +377,7 @@ function quickSet_(no, key, status) {
 
 /** 店員頁面按下按鈕時呼叫（接單頁和今日訂單頁共用） */
 function staffSet(no, key, status, reason) {
-  if ((key !== staffKey_(no) && key !== staffKey_('today')) || STATUSES.indexOf(status) < 0 || status === '已取消') return '連結不正確';
+  if ((key !== staffKey_(no) && key !== todayKey_()) || STATUSES.indexOf(status) < 0 || status === '已取消') return '連結不正確';
   var lock = LockService.getScriptLock();
   lock.waitLock(10000);
   try {
@@ -384,7 +394,7 @@ function staffSet(no, key, status, reason) {
 
 /** 今日訂單：按取餐時間排，可以直接接單／完成；最上面是備料彙總 */
 function todayPage_(d, key) {
-  if (key !== staffKey_('today')) return HtmlService.createHtmlOutput('<p style="font:20px sans-serif;padding:24px">連結不正確。</p>');
+  if (key !== todayKey_()) return HtmlService.createHtmlOutput('<p style="font:20px sans-serif;padding:24px">連結不正確。</p>');
   var day = /^\d{4}-\d{2}-\d{2}$/.test(d || '') ? d : Utilities.formatDate(new Date(), TZ, 'yyyy-MM-dd');
   var list = ordersOn_(day);
   var live = list.filter(function (v) { return ['無法接單', '已取消'].indexOf(String(v[COL_STATUS - 1]).trim()) < 0; });
@@ -450,7 +460,7 @@ function tick() {
       pushLine_('☀️ 今天的線上訂單：' + list.length + ' 張，共 ' + cups + ' 杯，最早 ' + list[0][4] + '。' +
         (waiting ? '\n⚠️ 還有 ' + waiting + ' 張沒接單。' : '') + '\n' +
         list.map(function (v) { return v[4] + ' ' + v[2] + '　' + v[5] + '　' + v[11] + ' 杯'; }).join('\n') +
-        '\n\n📋 今日訂單：' + WEB_URL + '?a=today&k=' + staffKey_('today') + quotaLine_());
+        '\n\n📋 今日訂單：' + WEB_URL + '?a=today&k=' + todayKey_() + quotaLine_());
     }
   }
   // 每小時查一次本月 LINE 用量，快用完時提醒
@@ -498,6 +508,42 @@ function tick() {
 }
 
 /**
+ * 店裡 POS 主機上的「自動列印」小程式每幾秒來問一次：有沒有還沒印的新訂單？
+ * 用 POS 專用的列印鑰匙（k，執行 printLink 取得），和「今日訂單」的鑰匙分開：POS 電腦上的鑰匙只能拿來印單。
+ * 只給已經有人按「接單」、還沒印過、取餐日是今天以後的訂單（預訂單在接單當下就印，POS 關機時接的單開機後補印）。
+ */
+var PRINT_WITHIN_HOURS = 12;
+function printQueue_(key) {
+  if (String(key || '') !== printKey_()) return { ok: false, error: '鑰匙不對' };
+  var sheet = getSheet_(), last = sheet.getLastRow();
+  if (last < 2) return { ok: true, orders: [] };
+  var first = Math.max(2, last - 99), rng = sheet.getRange(first, 1, last - first + 1, NCOL);
+  var rows = rng.getDisplayValues(), raw = rng.getValues(), out = [];
+  var today = Utilities.formatDate(new Date(), TZ, 'yyyy-MM-dd');
+  rows.forEach(function (v, i) {
+    var placed = raw[i][1] instanceof Date ? raw[i][1].getTime() : 0;
+    if (!v[0] || String(v[COL_PRINTED - 1]).trim() || !placed) return;
+    // 取餐日是今天或之後的單都要印（預訂單、隔天才接的單、晚上 POS 關機時接的單，開機後都會補印）；
+    // 取餐日已經過了的舊單只看最近 12 小時，避免第一次裝好時把舊單全部印出來
+    var day = String(v[3]).replace(/\//g, '-');
+    if (day < today && Date.now() - placed > PRINT_WITHIN_HOURS * 3600000) return;
+    if (['已接單', '已完成'].indexOf(String(v[COL_STATUS - 1]).trim()) < 0) return;   // 店員按了「接單」才印
+    out.push({ orderNo: v[0], placed: v[1], mode: v[2], day: v[3], time: v[4], name: v[5], tel: v[6], company: v[7], addr: v[8],
+               dist: v[9], items: v[10], cups: v[11], total: v[12], note: v[COL_NOTE - 1], promo: v[COL_PROMO - 1] });
+  });
+  return { ok: true, orders: out.slice(0, 20) };
+}
+
+/** 小程式印好之後回報，「列印」欄寫上時間，就不會再印第二次 */
+function markPrinted_(key, no) {
+  if (String(key || '') !== printKey_()) return { ok: false, error: '鑰匙不對' };
+  var sheet = getSheet_(), row = findRow_(sheet, no);
+  if (!row) return { ok: false, error: '找不到訂單' };
+  sheet.getRange(row, COL_PRINTED).setValue(Utilities.formatDate(new Date(), TZ, 'MM/dd HH:mm:ss'));
+  return { ok: true };
+}
+
+/**
  * 第一次貼上這版時，在編輯器選 setup 按執行一次：
  * 補欄位名稱、「處理狀態」改下拉選單並加顏色、裝每 5 分鐘的排程
  */
@@ -516,7 +562,7 @@ function setup() {
   sh.setConditionalFormatRules(rules);
   ScriptApp.getProjectTriggers().forEach(function (t) { if (t.getHandlerFunction() === 'tick') ScriptApp.deleteTrigger(t); });
   ScriptApp.newTrigger('tick').timeBased().everyMinutes(5).create();
-  Logger.log('完成：處理狀態下拉選單、顏色、每 5 分鐘排程都設定好了。今日訂單頁：' + WEB_URL + '?a=today&k=' + staffKey_('today'));
+  Logger.log('完成：處理狀態下拉選單、顏色、每 5 分鐘排程都設定好了。今日訂單頁：' + WEB_URL + '?a=today&k=' + todayKey_());
 }
 
 /**
@@ -608,15 +654,31 @@ function doPost(e) {
   try {
     var p = PropertiesService.getScriptProperties();
     var code = p.getProperty('BIND_CODE');
+    // 綁定只接受：夠長、不是說明裡的範例的暗號；只能綁「群組」；機器人真的在那個群組裡。綁完暗號就作廢（只能用一次）
+    if (!code || code.length < 12 || code === 'shennong-2026') return ContentService.createTextOutput('OK');
     (body.events || []).forEach(function (ev) {
-      if (ev.type !== 'message' || ev.message.type !== 'text' || !code) return;
-      if (ev.message.text.trim() !== '綁定 ' + code) return;
-      var id = ev.source.groupId || ev.source.roomId || ev.source.userId;
-      p.setProperty('NOTIFY_TO', id);
-      reply_(ev.replyToken, '綁定完成，之後的線上訂單會傳到這裡。');
+      if (ev.type !== 'message' || !ev.message || ev.message.type !== 'text' || !ev.source) return;
+      if (String(ev.message.text).trim() !== '綁定 ' + code) return;
+      if (ev.source.type !== 'group' || !ev.source.groupId) { reply_(ev.replyToken, '只能在店裡的 LINE 群組裡綁定。'); return; }
+      if (!botInGroup_(ev.source.groupId)) return;          // 假冒的 LINE 訊息：機器人根本不在這個群組
+      var old = p.getProperty('NOTIFY_TO') || '';
+      if (old && old !== ev.source.groupId)
+        pushLine_('⚠️ 線上訂單通知已改傳到另一個 LINE 群組。\n如果不是你們改的，請馬上到 Apps Script 的指令碼屬性檢查 NOTIFY_TO，並執行 changeKeys。');
+      p.setProperty('NOTIFY_TO', ev.source.groupId);
+      p.deleteProperty('BIND_CODE');
+      reply_(ev.replyToken, '綁定完成，之後的線上訂單會傳到這裡。（暗號已作廢，要再綁定請重新設定 BIND_CODE）');
     });
   } catch (err) { console.error(err); }
   return ContentService.createTextOutput('OK');
+}
+
+/** 機器人是不是真的在這個群組裡（用 LINE 官方 API 查，假冒的 webhook 過不了） */
+function botInGroup_(groupId) {
+  try {
+    var r = UrlFetchApp.fetch('https://api.line.me/v2/bot/group/' + encodeURIComponent(groupId) + '/summary', {
+      muteHttpExceptions: true, headers: { Authorization: 'Bearer ' + PropertiesService.getScriptProperties().getProperty('LINE_TOKEN') } });
+    return r.getResponseCode() === 200;
+  } catch (e) { return false; }
 }
 
 function reply_(replyToken, text) {
@@ -646,6 +708,20 @@ function testLine() {
   var ok = pushLine_('✅ 線上訂購通知測試：設定成功', false);
   var q = lineQuota_();
   Logger.log((ok ? '成功，請看 LINE' : '失敗，請檢查 LINE_TOKEN 和 NOTIFY_TO') + (q ? '。本月已用 ' + q.used + (q.limit ? ' / ' + q.limit : '') + ' 則' : ''));
+}
+
+/** 換鑰匙：舊的「今日訂單」連結、POS 列印鑰匙立刻失效（每張訂單卡片上的接單按鈕不受影響） */
+function changeKeys() {
+  var p = PropertiesService.getScriptProperties();
+  p.setProperty('KEY_VER', String((Number(p.getProperty('KEY_VER')) || 0) + 1));
+  Logger.log('已換鑰匙。\n新的今日訂單連結：' + WEB_URL + '?a=today&k=' + todayKey_() +
+    '\nPOS 列印鑰匙（貼到 設定.json 的 "鑰匙"）：' + printKey_());
+}
+
+/** 查目前的 POS 列印鑰匙和連結 */
+function printLink() {
+  Logger.log('POS 列印鑰匙（貼到 設定.json 的 "鑰匙"）：' + printKey_() +
+    '\n或第一次安裝時貼這個連結：' + WEB_URL + '?a=today&k=' + printKey_());
 }
 
 /** 這版第一次貼上時跑這個：授權寄信，並寄一封測試信（LINE 送不出去時，訂單會寄到這個信箱） */
