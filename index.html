@@ -481,7 +481,7 @@ function renderStatic(){
     var when = pr.days ? T('每週', 'Every ') + pr.days.map(function(x){ return wd(x); }).join(T('、', ' & ')) : '';
     var md = function(x){ return (+x.slice(5,7)) + '/' + (+x.slice(8,10)); };
     if (pr.start && pr.start > ymd(b0)) when += (when ? '・' : '') + T(md(pr.start) + ' 起', 'from ' + md(pr.start));
-    if (pr.end) when += (when ? '・' : '') + T('到 ' + md(pr.end) + ' 止', 'until ' + md(pr.end));
+    if (pr.end && !pr.hideEnd) when += (when ? '・' : '') + T('到 ' + md(pr.end) + ' 止', 'until ' + md(pr.end));
     var pe = EN() && pr.en || pr;
     return '<a class="promo" href="#order"><b>' + esc(pe.title) + '</b>' + esc(pe.note || '') + '<small>' + esc(when) + '</small></a>';
   }).join('');
@@ -520,7 +520,8 @@ function renderMenu(){
     c.items.forEach(function(it, ii){
       var n = cart.filter(function(l){ return l.name===it.name; }).reduce(function(s,l){ return s+l.qty; },0);
       var sp = salePrice(it.name, it.price[0], orderDay());
-      var tags = (sp < it.price[0] ? '<span class="tag sale">' + T('特價','Sale') + '</span>' : '') + (it.hot ? '<span class="tag hot">' + T('推薦','Popular') + '</span>' : '') + (it.fixed ? '<span class="tag">' + T('固定甜度','Fixed sweetness') + '</span>' : '');
+      var pp = activePromos(orderDay()).filter(function(x){ return x.type === 'pair-price' && (x.items || []).indexOf(it.name) >= 0; })[0];
+      var tags = (sp < it.price[0] ? '<span class="tag sale">' + T('特價','Sale') + '</span>' : '') + (pp ? '<span class="tag sale">' + esc(T(pp.title, pp.en ? pp.en.title : pp.title)) + '</span>' : '') + (it.hot ? '<span class="tag hot">' + T('推薦','Popular') + '</span>' : '') + (it.fixed ? '<span class="tag">' + T('固定甜度','Fixed sweetness') + '</span>' : '');
       html += '<div class="item" data-c="' + ci + '" data-i="' + ii + '"><div class="nm"><b>' + esc(N(it.name)) + '</b>' + tags + '</div>' +
         '<span class="cnt">' + (n ? '×' + n : '') + '</span><span class="pr">' + (sp < it.price[0] ? '<s>' + it.price[0] + '</s>' + sp : it.price[0]) + '</span>' +
         '<button type="button" class="add" aria-label="' + T('加入 ','Add ') + esc(N(it.name)) + '">+</button></div>';
@@ -702,6 +703,19 @@ function bestDeal(){
       }
       detail = agg.map(function(a){ return a.name + '（$' + a.p + '）' + (free ? '免費' : '半價') + ' ×' + a.c + ' 杯　−$' + a.h*a.c; });
       detailEn = agg.map(function(a){ return (S.en[a.name] || a.name) + ' ($' + a.p + ') ' + (free ? 'free' : 'half price') + ' ×' + a.c + '  −$' + a.h*a.c; });
+    } else if (p.type === 'pair-price'){
+      // 雙杯價：指定品項任選兩杯合計 price 元（以飲料價計，加料另外算）；貴的先配，單數多出來最便宜那杯原價
+      var v = []; cart.forEach(function(l){ if ((p.items || []).indexOf(l.name) < 0) return; for (var i = 0; i < l.qty; i++) v.push({ name: l.name, p: salePrice(l.name, l.base, ds) }); });
+      v.sort(function(a,b){ return b.p - a.p; });
+      var pg = [], pk = {};
+      for (var j = 0; j + 1 < v.length; j += 2){
+        var save = Math.max(0, v[j].p + v[j+1].p - p.price), key = v[j].name + '|' + v[j+1].name + '|' + v[j].p + '|' + v[j+1].p;
+        off += save;
+        if (!pk[key]){ pk[key] = { a: v[j], b: v[j+1], s: save, c: 0 }; pg.push(pk[key]); }
+        pk[key].c++;
+      }
+      detail = pg.map(function(g){ return g.a.name + ' ＋ ' + g.b.name + '（$' + g.a.p + '＋$' + g.b.p + '）＝ $' + p.price + (g.c > 1 ? ' ×' + g.c + ' 組' : '') + '　−$' + g.s*g.c; });
+      detailEn = pg.map(function(g){ return (S.en[g.a.name] || g.a.name) + ' + ' + (S.en[g.b.name] || g.b.name) + ' ($' + g.a.p + '+$' + g.b.p + ') = $' + p.price + (g.c > 1 ? ' ×' + g.c : '') + '  −$' + g.s*g.c; });
     } else if (p.type === 'spend-off' && sub >= p.min){ off = p.off; detail = ['滿 $' + p.min + ' 折 $' + p.off]; detailEn = ['$' + p.off + ' off orders over $' + p.min]; }
     else if (p.type === 'code' && code && code === String(p.code).toUpperCase()){ off = pctOff(p.rate); detail = pctDetail(p.rate); detailEn = pctDetailEn(p.rate); }
     if (off > 0) deals.push({ title: p.title, titleEn: p.en && p.en.title || p.title, off: off, detail: detail, detailEn: detailEn });
@@ -751,6 +765,9 @@ function renderLines(){
   (discount() ? '<div class="hint">' + T('整筆優惠擇一，已自動幫你選最划算的。','One discount per order — the best one is applied automatically.') + '</div>' : '') +
   (function(){ var w = weekPromoMiss(); return w && cups() >= 2 ? '<div class="hint promo-miss">' + T((w.type === 'second-half' ? '第二杯半價' : w.title) + '只限' + w.days.map(function(x){ return '週' + WD[x]; }).join('、') + '取餐；日期改選' + w.days.map(function(x){ return '週' + WD[x]; }).join('或') + '就有折扣。',
      (w.type === 'second-half' ? '2nd cup half price' : (w.en ? w.en.title : w.title)) + ' applies to pickup on ' + w.days.map(function(x){ return WDE[x]; }).join(' / ') + ' only — choose one of those days to get it.') + '</div>' : ''; })() +
+  (function(){ var pp = activePromos(orderDay()).filter(function(x){ return x.type === 'pair-price'; })[0]; if (!pp) return '';
+    var n = cart.reduce(function(t,l){ return t + ((pp.items || []).indexOf(l.name) >= 0 ? l.qty : 0); }, 0);
+    return n % 2 ? '<div class="hint">' + T('再加一杯招牌特調或奶蓋，就能湊' + pp.title + '。', 'Add one more specialty or milk foam tea to get ' + (pp.en ? pp.en.title : pp.title) + '.') + '</div>' : ''; })() +
   (!discount() ? '<div class="hint">' + T('前一天 ' + p.cutoff + ' 前預購滿 ' + p.cups + ' 杯打 ' + zhZhe(preRate(orderDay())) + (cups() >= p.cups ? '，日期選明天以後就有折扣。' : '。'),
      'Order ' + p.cups + '+ cups by ' + p.cutoff + ' the day before for ' + enOff(preRate(orderDay())) + (cups() >= p.cups ? ' — pick tomorrow or later to get it.' : '.')) + '</div>' : '');
 }
