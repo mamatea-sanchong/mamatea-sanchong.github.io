@@ -11,6 +11,7 @@
  *
  * 接單流程：LINE 通知卡片上有「接單／無法接單」按鈕 → 店員按了 → 試算表「處理狀態」寫入「已接單」
  * → 客人的訂單頁面自動顯示「已接單」。飲料做好按「完成」，客人會看到「可以來取餐／已出發」。
+ * 揪團：網站開團 → 同事各自點 →「揪團」分頁記錄每團 → 主揪送出時變成一張普通訂單（每杯標明是誰的）。
  * 「處理狀態」欄是下拉選單（已接單／無法接單／已完成／已取消），直接在試算表選也會顯示給客人看。
  *
  * 第一次貼上這版：編輯器上方函式選 setup → 執行（授權、加下拉選單和顏色、裝提醒排程），再部署新版本。
@@ -44,6 +45,7 @@ function doGet(e) {
   if (q.a === 'set') return quickSet_(q.no, q.k, q.s);
   if (q.a === 'today') return todayPage_(q.d, q.k);
   if (q.a === 'cancel') return json_(customerCancel(q.no, q.t));
+  if (q.a === 'group') return json_(groupGet(q.g, q.k));
   return json_({ ok: true, service: '神農店訂單' });
 }
 
@@ -60,6 +62,13 @@ function submitOrder(o) {
   var lock = LockService.getScriptLock();
   lock.waitLock(10000);
   try {
+    // 揪團的主揪送出整團：確認是主揪本人、這團還沒送過
+    var grp = null;
+    if (o.gid) {
+      grp = groupRow_(o.gid);
+      if (!grp || String(o.gkey || '') !== grp.v[G.KEY]) return { ok: false, error: '揪團連結不正確' };
+      if (grp.v[G.STATUS] === '已送出') return { ok: false, error: '這團已經送出過了，訂單 ' + grp.v[G.ORDER] };
+    }
     var sheet = getSheet_();
     var tz = 'Asia/Taipei';
     var now = new Date();
@@ -72,13 +81,14 @@ function submitOrder(o) {
     var orderNo = prefix + ('00' + (maxNo + 1)).slice(-3);
 
     var cups = o.items.reduce(function (s, l) { return s + l.qty; }, 0);
-    var itemsTxt = o.items.map(function (l) { return l.name + ' ×' + l.qty + '（' + l.opts + '）單價 $' + l.unit; }).join('\n');
+    var itemsTxt = o.items.map(function (l) { return l.name + ' ×' + l.qty + '（' + l.opts + '）單價 $' + l.unit + (l.who ? '｜' + l.who : ''); }).join('\n');
     var token = Utilities.getUuid().replace(/-/g, '').slice(0, 12);
     var notified = pushLine_([orderCard_(o, orderNo)]);
     var promo = (o.discount ? (o.promo || '優惠') + ' −' + o.discount + '　' : '') + (o.code ? '碼:' + o.code + '　' : '') + (Number(o.bags) > 0 ? '塑膠袋×' + Number(o.bags) : '');
 
     sheet.appendRow([orderNo, now, o.mode, o.day, o.time, o.name, "'" + o.tel, o.company, o.addr, o.dist,
-                     itemsTxt, cups, o.total, o.note || '', notified ? '已通知' : '未通知', '', '', token, promo.trim(), '']);
+                     itemsTxt, cups, o.total, (grp ? '【揪團 ' + o.gid + '】' : '') + (o.note || ''), notified ? '已通知' : '未通知', '', '', token, promo.trim(), '']);
+    if (grp) grp.sheet.getRange(grp.row, G.STATUS + 1, 1, 2).setValues([['已送出', orderNo]]);
     return { ok: true, orderNo: orderNo, notified: notified, token: token };
   } finally {
     lock.releaseLock();
@@ -88,6 +98,7 @@ function submitOrder(o) {
 function checkOrder_(o) {
   if (!o.items || !o.items.length) return '沒有品項';
   if (o.items.length > 60) return '品項太多，請直接打電話訂購';
+  if (o.items.some(function (l) { return String(l.who || '').length > 300; })) return '名字太長';
   if (!o.name || !o.tel) return '請填姓名和電話';
   if (String(o.tel).length > 60 || String(o.tel).replace(/\D/g, '').length < 8) return '電話格式不對';
   if (o.mode !== '自取' && !o.addr) return '外送要填地址';
@@ -130,7 +141,7 @@ function orderCard_(o, no) {
   var body = [];
   o.items.slice(0, 30).forEach(function (l) {
     body.push({ type: 'box', layout: 'horizontal', margin: 'md', contents: [
-      { type: 'box', layout: 'vertical', flex: 5, contents: [T(l.name + ' ×' + l.qty, { weight: 'bold' }), T(l.opts, { size: 'sm', color: '#666666' })] },
+      { type: 'box', layout: 'vertical', flex: 5, contents: [T(l.name + ' ×' + l.qty, { weight: 'bold' }), T(l.opts + (l.who ? '\n👤 ' + l.who : ''), { size: 'sm', color: '#666666' })] },
       T('$' + l.unit * l.qty, { flex: 2, align: 'end' })] });
   });
   if (Number(o.bags) > 0) body.push(T('塑膠袋 ×' + Number(o.bags) + '　$' + Number(o.bagFee), { size: 'sm', margin: 'md' }));
@@ -155,7 +166,7 @@ function orderCard_(o, no) {
   return { type: 'flex', altText: ('🧋 ' + when + '｜' + cups + ' 杯 $' + o.total + '｜' + no).slice(0, 400),
     contents: { type: 'bubble',
       header: { type: 'box', layout: 'vertical', backgroundColor: dayWord_(o.day) === '今天' ? '#e3e9e1' : '#f1e7da', contents: [
-        T(when, { weight: 'bold', size: 'xl' }), T('訂單 ' + no + '｜' + o.name + ' ' + o.tel, { size: 'sm', color: '#555555' })] },
+        T(when, { weight: 'bold', size: 'xl' }), T((o.gid ? '👥 揪團｜' : '') + '訂單 ' + no + '｜' + o.name + ' ' + o.tel, { size: 'sm', color: '#555555' })] },
       body: { type: 'box', layout: 'vertical', contents: body },
       footer: { type: 'box', layout: 'vertical', spacing: 'sm', contents: footer } } };
 }
@@ -230,6 +241,152 @@ function customerCancel(no, token) {
   } finally {
     lock.releaseLock();
   }
+}
+
+/* =====================================================================
+ * 揪團：主揪開一團 → 把連結傳到公司群組 → 同事各自點自己的飲料、留名字
+ * → 主揪看到全部，一次送出（就是一張普通訂單，每杯標明是誰的，滿 10 杯照樣打預購折扣）
+ * 資料放在「揪團」分頁，一團一列；大家點的飲料以 JSON 存在最後一欄
+ * ===================================================================== */
+var GROUP_SHEET = '揪團';
+var GROUP_HEADERS = ['團號', '開團時間', '主揪', '電話', '取餐日', '時間', '加點截止', '主揪碼', '狀態', '訂單編號', '名單'];
+var G = { ID: 0, CREATED: 1, HOST: 2, TEL: 3, DAY: 4, TIME: 5, DEADLINE: 6, KEY: 7, STATUS: 8, ORDER: 9, MEMBERS: 10 };
+var GROUP_MAX_PEOPLE = 60, GROUP_MAX_LINES = 20;
+var GROUP_ACTIONS = {
+  'group-new': function (b) { return groupNew(b); },
+  'group-join': function (b) { return groupJoin(b); },
+  'group-del': function (b) { return groupDel(b); },
+  'group-close': function (b) { return groupClose(b); }
+};
+
+function groupSheet_() {
+  var ss = SpreadsheetApp.getActiveSpreadsheet(), sh = ss.getSheetByName(GROUP_SHEET);
+  if (!sh) {
+    sh = ss.insertSheet(GROUP_SHEET);
+    sh.appendRow(GROUP_HEADERS);
+    sh.setFrozenRows(1);
+    sh.getRange(1, 1, 1, GROUP_HEADERS.length).setFontWeight('bold');
+  }
+  return sh;
+}
+function groupRow_(gid) {
+  gid = String(gid || '').trim();
+  if (!/^[A-Za-z0-9]{6,12}$/.test(gid)) return null;
+  var sh = groupSheet_(), last = sh.getLastRow();
+  if (last < 2) return null;
+  var first = Math.max(2, last - 999);
+  var rows = sh.getRange(first, 1, last - first + 1, GROUP_HEADERS.length).getDisplayValues();
+  for (var i = rows.length - 1; i >= 0; i--) if (rows[i][G.ID] === gid) return { sheet: sh, row: first + i, v: rows[i] };
+  return null;
+}
+function groupMembers_(g) { try { return JSON.parse(g.v[G.MEMBERS] || '[]'); } catch (e) { return []; } }
+function groupNowStr_() { return Utilities.formatDate(new Date(), TZ, 'yyyy-MM-dd HH:mm'); }
+function groupOpen_(g) { return !g.v[G.STATUS] && groupNowStr_() < g.v[G.DEADLINE]; }
+function groupId_() {
+  var abc = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnpqrstuvwxyz23456789', s = '';
+  for (var i = 0; i < 8; i++) s += abc.charAt(Math.floor(Math.random() * abc.length));
+  return s;
+}
+function groupKey_() { return Utilities.getUuid().replace(/-/g, '').slice(0, 16); }
+
+/** 主揪開團 */
+function groupNew(b) {
+  if (!b || b.website) return { ok: false, error: '格式不正確' };
+  var name = String(b.name || '').trim().slice(0, 20), tel = String(b.tel || '').trim().slice(0, 60);
+  if (!name) return { ok: false, error: '請填主揪的名字' };
+  if (tel.replace(/\D/g, '').length < 8) return { ok: false, error: '電話格式不對' };
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(b.day || '') || !/^\d{2}:\d{2}$/.test(b.time || '')) return { ok: false, error: '請選取餐日期和時間' };
+  if (!/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}$/.test(b.deadline || '')) return { ok: false, error: '請選加點截止時間' };
+  var now = groupNowStr_();
+  if (b.deadline <= now) return { ok: false, error: '截止時間已經過了，請重新選' };
+  if (b.deadline > b.day + ' ' + b.time) return { ok: false, error: '截止時間要比取餐時間早' };
+  var lock = LockService.getScriptLock();
+  lock.waitLock(10000);
+  try {
+    var sh = groupSheet_(), gid = groupId_(), key = groupKey_();
+    sh.appendRow([gid, new Date(), name, "'" + tel, "'" + b.day, "'" + b.time, "'" + b.deadline, key, '', '', '[]']);
+    return { ok: true, gid: gid, key: key };
+  } finally { lock.releaseLock(); }
+}
+
+/** 看一團：大家點了什麼。主揪（帶主揪碼）才看得到電話 */
+function groupGet(gid, key) {
+  var g = groupRow_(gid);
+  if (!g) return { ok: false, error: '找不到這個揪團，請跟主揪確認連結' };
+  var host = !!key && String(key) === g.v[G.KEY];
+  var members = groupMembers_(g).map(function (m) { return { id: m.id, name: m.name, lines: m.lines, at: m.at }; });
+  return { ok: true, gid: g.v[G.ID], host: g.v[G.HOST], day: String(g.v[G.DAY]).replace(/\//g, '-'), time: String(g.v[G.TIME]).slice(0, 5),
+           deadline: g.v[G.DEADLINE], status: g.v[G.STATUS] || (groupOpen_(g) ? '開團中' : '已截止'), orderNo: g.v[G.ORDER],
+           isHost: host, tel: host ? g.v[G.TEL] : '', members: members };
+}
+
+function cleanLines_(lines) {
+  if (!Array.isArray(lines) || !lines.length) return null;
+  if (lines.length > GROUP_MAX_LINES) return null;
+  var out = [];
+  for (var i = 0; i < lines.length; i++) {
+    var l = lines[i] || {}, qty = Math.floor(Number(l.qty) || 0);
+    var nm = String(l.name || '').slice(0, 40), opts = String(l.opts || '').slice(0, 120);
+    if (!nm || qty < 1 || qty > 30) return null;
+    out.push({ name: nm, opts: opts, qty: qty });
+  }
+  return out;
+}
+
+/** 同事加入（或修改自己點的）：帶 mid + mkey 就是改自己那一筆 */
+function groupJoin(b) {
+  if (!b || b.website) return { ok: false, error: '格式不正確' };
+  var name = String(b.name || '').trim().slice(0, 20);
+  if (!name) return { ok: false, error: '請填你的名字' };
+  var lines = cleanLines_(b.lines);
+  if (!lines) return { ok: false, error: '飲料內容不正確，請重新整理網頁再點' };
+  var lock = LockService.getScriptLock();
+  lock.waitLock(10000);
+  try {
+    var g = groupRow_(b.gid);
+    if (!g) return { ok: false, error: '找不到這個揪團，請跟主揪確認連結' };
+    var isHost = b.key && String(b.key) === g.v[G.KEY];
+    if (g.v[G.STATUS] === '已送出') return { ok: false, error: '主揪已經送出訂單了，要加點請找主揪' };
+    if (g.v[G.STATUS]) return { ok: false, error: '這團已經結束了' };
+    if (!isHost && !groupOpen_(g)) return { ok: false, error: '加點時間已經截止，要加點請找主揪' };
+    var ms = groupMembers_(g), mine = null;
+    if (b.mid) ms.forEach(function (m) { if (m.id === b.mid && (m.key === b.mkey || isHost)) mine = m; });
+    if (b.mid && !mine) return { ok: false, error: '找不到你之前點的，請重新整理網頁' };
+    if (!mine && ms.length >= GROUP_MAX_PEOPLE) return { ok: false, error: '這團人數已滿，請找主揪' };
+    var at = Utilities.formatDate(new Date(), TZ, 'M/d HH:mm');
+    if (mine) { mine.name = name; mine.lines = lines; mine.at = at; }
+    else { mine = { id: groupKey_().slice(0, 8), key: groupKey_(), name: name, lines: lines, at: at }; ms.push(mine); }
+    var json = JSON.stringify(ms);
+    if (json.length > 45000) return { ok: false, error: '這團點太多了，請找主揪直接打電話訂購' };
+    g.sheet.getRange(g.row, G.MEMBERS + 1).setValue(json);
+    return { ok: true, mid: mine.id, mkey: mine.key };
+  } finally { lock.releaseLock(); }
+}
+
+/** 刪掉一筆：本人（mkey）或主揪（key）都可以 */
+function groupDel(b) {
+  var lock = LockService.getScriptLock();
+  lock.waitLock(10000);
+  try {
+    var g = groupRow_(b && b.gid);
+    if (!g) return { ok: false, error: '找不到這個揪團' };
+    if (g.v[G.STATUS]) return { ok: false, error: '這團已經送出或結束了' };
+    var isHost = b.key && String(b.key) === g.v[G.KEY];
+    var ms = groupMembers_(g), left = ms.filter(function (m) { return !(m.id === b.mid && (isHost || m.key === b.mkey)); });
+    if (left.length === ms.length) return { ok: false, error: '找不到這一筆' };
+    if (!isHost && !groupOpen_(g)) return { ok: false, error: '加點時間已經截止，要取消請找主揪' };
+    g.sheet.getRange(g.row, G.MEMBERS + 1).setValue(JSON.stringify(left));
+    return { ok: true };
+  } finally { lock.releaseLock(); }
+}
+
+/** 主揪取消這團 */
+function groupClose(b) {
+  var g = groupRow_(b && b.gid);
+  if (!g || !b.key || String(b.key) !== g.v[G.KEY]) return { ok: false, error: '只有主揪可以取消' };
+  if (g.v[G.STATUS] === '已送出') return { ok: false, error: '已經送出訂單了，要取消請打電話' };
+  g.sheet.getRange(g.row, G.STATUS + 1).setValue('已取消');
+  return { ok: true };
 }
 
 var esc_ = function (x) { return String(x == null ? '' : x).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); };
@@ -488,6 +645,10 @@ function doPost(e) {
   try { body = JSON.parse(e.postData.contents); } catch (err) { return json_({ ok: false, error: '格式不正確' }); }
   if (body.type === 'order') {
     try { return json_(submitOrder(body)); }
+    catch (err) { console.error(err); return json_({ ok: false, error: '系統忙碌中' }); }
+  }
+  if (GROUP_ACTIONS[body.type]) {
+    try { return json_(GROUP_ACTIONS[body.type](body)); }
     catch (err) { console.error(err); return json_({ ok: false, error: '系統忙碌中' }); }
   }
   try {
