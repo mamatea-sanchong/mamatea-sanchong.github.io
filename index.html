@@ -802,7 +802,7 @@ function renderLines(){
   (grpMode() === 'member' ? '<div class="hint">' + T('原價，折扣整團一起算。', 'Full price — the discount is applied to the whole group.') + '</div>' :
    !discount() ? '<div class="hint">' + T('前一天 ' + p.cutoff + ' 前預購滿 ' + p.cups + ' 杯打 ' + zhZhe(preRate(orderDay())) + (cups() >= p.cups ? '，日期選明天以後就有折扣。' : '。'),
      'Order ' + p.cups + '+ cups by ' + p.cutoff + ' the day before for ' + enOff(preRate(orderDay())) + (cups() >= p.cups ? ' — pick tomorrow or later to get it.' : '.')) + '</div>' : '') +
-  (grpMode() || cups() < 3 || S.groupOrder === false || !S.orderEndpoint ? '' : '<div class="hint">' + T('同事一起訂？', 'Ordering for coworkers? ') + '<a href="#" class="grp-new">' + T('開一團讓大家自己點 →', 'Start a group order →') + '</a></div>');
+  (grpMode() || cups() < 3 || !GRP_READY || S.groupOrder === false || !S.orderEndpoint ? '' : '<div class="hint">' + T('同事一起訂？', 'Ordering for coworkers? ') + '<a href="#" class="grp-new">' + T('開一團讓大家自己點 →', 'Start a group order →') + '</a></div>');
 }
 $('bags').addEventListener('input', refresh);
 $('bMinus').addEventListener('click', function(){ $('bags').value = Math.max(0, bags()-1); refresh(); });
@@ -1353,7 +1353,13 @@ function renderPause(){
 }
 /* ---------- 揪團：主揪開團 → 連結傳到 LINE 群組 → 每個人點自己的、留名字 → 主揪一次送出 ---------- */
 var GID = (location.search.match(/[?&]g=([A-Za-z0-9]{6,12})/) || [])[1] || '';
-var GKEY = '', GME = null, GRP = null, GSUBMIT = false, GERR = '', GCALC = false;
+var GKEY = '', GME = null, GRP = null, GSUBMIT = false, GERR = '', GCALC = false, GRP_READY = false;
+// 後端（Code.gs）還沒更新成有揪團的版本時，不顯示「揪團訂」，避免開團失敗。新版查不存在的團會回 error，舊版不會
+(function(){
+  if (GID || !S.orderEndpoint || S.groupOrder === false) return;
+  fetch(S.orderEndpoint + '?a=group&g=check000').then(function(r){ return r.json(); })
+    .then(function(r){ if (r && r.ok === false && r.error){ GRP_READY = true; renderGrp(); } }).catch(function(){});
+})();
 (function(){
   if (!GID) return;
   var k = (location.search.match(/[?&]k=([a-f0-9]{16})/) || [])[1];
@@ -1422,7 +1428,7 @@ function renderGrp(){
   var box = $('grpBox'), gm = grpMode();
   document.body.classList.toggle('grp-member', gm === 'member');
   $('grpNameField').style.display = gm === 'member' ? '' : 'none';
-  $('grpCta').style.display = (GID || orderingPaused() || !S.orderEndpoint || S.groupOrder === false) ? 'none' : '';
+  $('grpCta').style.display = (GID || !GRP_READY || orderingPaused() || !S.orderEndpoint || S.groupOrder === false) ? 'none' : '';
   $('grpCta').innerHTML =
     '<button type="button" class="on" id="pickSelf"><b>🧋 ' + T('自己訂', 'Just me') + '</b><small>' + T('點好飲料，到店取', 'Pick drinks, pick up at the shop') + '</small></button>' +
     '<button type="button" class="grp-new"><b>👥 ' + T('揪團訂', 'Group order') + '</b><small>' + T('同事各點各的，你一次送出', 'Everyone picks their own, you send one order') + '</small></button>';
