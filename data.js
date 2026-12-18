@@ -26,6 +26,8 @@ window.SITE = {
   // 暫停線上訂購：填開放日期，這天以前網站只能看菜單、查訂單，不能下單；到了這天自動開放。
   // 要馬上開放就改成 ''；要延後就改日期。
   orderingOpensOn: '',
+  // 揪團：菜單下面的「開一團」。要關掉改成 false（已經開的團連結還是能用）
+  groupOrder: true,
   // 暫停外送：true＝網站只能選到店自取；要恢復外送改成 false
   deliveryOff: false,
 

@@ -95,6 +95,32 @@ section{padding-block:44px;border-bottom:1px solid var(--rule)}
 .news div{min-width:0}
 .news li.news-more{display:block;border-top:1px dashed var(--rule)}
 .news-more button{background:none;border:0;padding:0;color:var(--leaf);font:inherit;font-size:14px;text-decoration:underline;cursor:pointer}
+/* 揪團 */
+.grp{border:1px solid var(--indigo);background:var(--indigo-soft);padding:14px 16px;margin:10px 0 18px}
+.grp h3{margin:0 0 4px;font-size:18px;color:var(--indigo);letter-spacing:.05em}
+.grp .meta{font-size:14px}
+.grp .bar2{height:6px;background:var(--sheet);margin:10px 0 4px;border-radius:3px;overflow:hidden}
+.grp .bar2 i{display:block;height:100%;background:var(--leaf)}
+.grp .who{border-top:1px dashed var(--rule);padding:8px 0;font-size:14px}
+.grp .who b{font-weight:600}
+.grp .who .o{color:var(--muted);font-size:12px}
+.grp .who .acts{float:right;font-size:12px}
+.grp .who .acts button{background:none;border:0;color:var(--muted);text-decoration:underline;cursor:pointer;font:inherit;padding:0 0 0 10px}
+.grp .row{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
+.grp .row .btn{flex:1;min-width:140px}
+.grp .steps{display:flex;gap:6px;margin:12px 0 4px;padding:0;list-style:none;font-size:13px}
+.grp .steps li{flex:1;padding:6px 4px;text-align:center;border:1px solid var(--rule);background:var(--sheet);color:var(--muted);line-height:1.35}
+.grp .steps li.on{border-color:var(--indigo);color:var(--indigo);font-weight:600}
+.grp .steps li.done{color:var(--muted)}
+.pick{display:flex;gap:10px;margin:6px 0 18px}
+.pick button{flex:1;text-align:left;border:1px solid var(--rule);background:var(--sheet);color:var(--ink);font:inherit;padding:12px 14px;cursor:pointer;line-height:1.5}
+.pick button b{display:block;font-size:16px;letter-spacing:.05em}
+.pick button small{display:block;color:var(--muted);font-size:12.5px}
+.pick button.on{border:2px solid var(--amber);padding:11px 13px}
+.pick button.on b{color:var(--amber)}
+.grp-cta{border:1px dashed var(--indigo);padding:12px 14px;margin:18px 0 0;font-size:14px}
+.grp-cta button{background:none;border:0;padding:0;color:var(--indigo);font:inherit;text-decoration:underline;cursor:pointer;font-weight:600}
+body.grp-member .slip > :not(h3):not(#lines):not(#grpNameField):not(#formErr):not(#demoNote){display:none}
 .promo{display:block;text-decoration:none;border:1px solid var(--leaf);background:var(--leaf-soft);color:var(--ink);padding:12px 14px;margin-top:18px}
 .promo b{font-family:var(--serif);color:var(--leaf);letter-spacing:.08em;margin-right:8px}
 .promo small{display:block;color:var(--muted);font-size:12px}
@@ -307,6 +333,8 @@ section .sec-h h2::before{width:.78em;height:.78em;border-radius:0;vertical-alig
 
   <section id="order">
     <div class="sec-h"><h2 data-en="Menu">菜單</h2><span data-en="Tap a drink to add it">Menu · 點選加入訂單</span></div>
+    <div id="grpBox"></div>
+    <div class="pick" id="grpCta" style="display:none"></div>
     <div class="cats" id="cats"></div>
     <div id="menu"></div>
     <div class="legend" id="legend"></div>
@@ -314,6 +342,7 @@ section .sec-h h2::before{width:.78em;height:.78em;border-radius:0;vertical-alig
     <form class="slip" id="slip" novalidate>
       <h3 data-en="Your order">訂單</h3>
       <div id="lines"></div>
+      <div class="field" id="grpNameField" style="display:none"><label for="grpName" data-en="Your name">你的名字</label><input id="grpName" autocomplete="name" maxlength="20"></div>
 
       <div class="lbl" id="modeLbl" data-en="Pickup or delivery">取餐方式</div>
       <div class="chips" id="modeChips">
@@ -542,6 +571,7 @@ window.addEventListener('scroll', function(){
   if (spyT) return;
   spyT = requestAnimationFrame(function(){
     spyT = null;
+    if (!$('cats')) return;   // 完成頁已經沒有菜單
     var on = 0, line = $('cats').getBoundingClientRect().bottom + 24;
     S.menu.forEach(function(c, i){ var h = $('cat' + i); if (h && h.getBoundingClientRect().top < line) on = i; });
     var bs = $('cats').children, b = bs[on];
@@ -616,7 +646,7 @@ function addCur(){
   var sugar = cur.fixed ? '固定甜度' : S.sugar[+document.querySelector('input[name=o_sugar]:checked').value];
   var ice = S.ice[+document.querySelector('input[name=o_ice]:checked').value];
   var opts = [u.size, sugar, ice].concat(u.tops.map(function(t){ return '加' + t.name; })).filter(Boolean).join('／');
-  var same = cart.find(function(l){ return l.name===cur.name && l.opts===opts; });
+  var same = cart.find(function(l){ return l.name===cur.name && l.opts===opts && !l.who; });
   if (same) same.qty += curQty; else cart.push({ name: cur.name, opts: opts, base: u.base, tops: u.topSum, qty: curQty });
   closeSheet(); refresh();
   toast(T('已加入　', 'Added: ') + N(cur.name) + (curQty > 1 ? ' ×' + curQty : '') + '　' + optsT(opts));
@@ -637,7 +667,7 @@ function toast(msg){ var t = $('toast'); t.textContent = msg; t.classList.add('o
 document.addEventListener('keydown', function(e){ if (e.key==='Escape' && !$('sheet').hidden) closeSheet(); });
 
 /* ---------- promotions ---------- */
-function orderDay(){ return ($('day') && $('day').value) || ymd(new Date()); }
+function orderDay(){ if (GCALC || grpMode() === 'member') return GRP.day; return ($('day') && $('day').value) || ymd(new Date()); }
 function promoOn(p, ds){
   if (p.start && ds < p.start) return false;
   if (p.end && ds > p.end) return false;
@@ -674,6 +704,7 @@ function catOf(name){
 function unitOfLine(l){ return salePrice(l.name, l.base, orderDay()) + l.tops; }
 // 整筆優惠擇一，自動選最划算的
 function bestDeal(){
+  if (grpMode() === 'member' && !GCALC) return null;   // 揪團：個人點的不算折扣，整團一起算（grpBest）
   var ds = orderDay(), sub = subtotal(), n = cups(), code = ($('code') ? $('code').value : '').trim().toUpperCase();
   var deals = [];
   var pctOff = function(rate){ return Math.round(sub * (1 - rate)); };
@@ -728,7 +759,7 @@ function subtotal(){ return cart.reduce(function(s,l){ return s + unitOfLine(l)*
 function listSubtotal(){ return cart.reduce(function(s,l){ return s + (l.base + l.tops)*l.qty; }, 0); }  // 原價（不含任何優惠）
 function cups(){ return cart.reduce(function(s,l){ return s + l.qty; }, 0); }
 function preorderOk(){
-  var p = S.preorder, day = $('day').value;
+  var p = S.preorder, day = GCALC ? GRP.day : $('day').value;
   if (!p || !day || cups() < p.cups) return false;
   var cut = new Date(day + 'T' + p.cutoff + ':00'); cut.setDate(cut.getDate() - 1);
   return new Date() < cut;
@@ -756,7 +787,7 @@ function renderLines(){
   }
   var p = S.preorder;
   $('lines').innerHTML = cart.map(function(l,i){
-    return '<div class="li"><div class="d">' + esc(N(l.name)) + ' ×<input class="lq" type="number" inputmode="numeric" min="0" max="99" value="' + l.qty + '" data-i="' + i + '" aria-label="' + esc(N(l.name)) + T(' 數量',' quantity') + '">' + '<div class="o">' + esc(optsT(l.opts)) + T('　單價 ', ' · each ') + money(unitOfLine(l)) + '</div></div>' +
+    return '<div class="li"><div class="d">' + esc(N(l.name)) + ' ×<input class="lq" type="number" inputmode="numeric" min="0" max="99" value="' + l.qty + '" data-i="' + i + '" aria-label="' + esc(N(l.name)) + T(' 數量',' quantity') + '">' + '<div class="o">' + esc(optsT(l.opts)) + T('　單價 ', ' · each ') + money(unitOfLine(l)) + (l.who ? '<br>👤 ' + esc(l.who) : '') + '</div></div>' +
       '<div class="p">' + money(unitOfLine(l)*l.qty) + '</div><button type="button" class="x" data-i="' + i + '">' + T('移除','Remove') + '</button></div>';
   }).join('') +
   (discount() ? '<div class="li"><div class="d">' + T('優惠：','Discount: ') + esc(T(bestDeal().title, bestDeal().titleEn)) + '<div class="o">' + (EN() ? bestDeal().detailEn : bestDeal().detail).map(esc).join('<br>') + '</div></div><div class="p">−' + money(discount()) + '</div></div>' : '') +
@@ -765,11 +796,13 @@ function renderLines(){
   (discount() ? '<div class="hint">' + T('整筆優惠擇一，已自動幫你選最划算的。','One discount per order — the best one is applied automatically.') + '</div>' : '') +
   (function(){ var w = weekPromoMiss(); return w && cups() >= 2 ? '<div class="hint promo-miss">' + T((w.type === 'second-half' ? '第二杯半價' : w.title) + '只限' + w.days.map(function(x){ return '週' + WD[x]; }).join('、') + '取餐；日期改選' + w.days.map(function(x){ return '週' + WD[x]; }).join('或') + '就有折扣。',
      (w.type === 'second-half' ? '2nd cup half price' : (w.en ? w.en.title : w.title)) + ' applies to pickup on ' + w.days.map(function(x){ return WDE[x]; }).join(' / ') + ' only — choose one of those days to get it.') + '</div>' : ''; })() +
-  (function(){ var pp = activePromos(orderDay()).filter(function(x){ return x.type === 'pair-price'; })[0]; if (!pp) return '';
+  (function(){ var pp = activePromos(orderDay()).filter(function(x){ return x.type === 'pair-price'; })[0]; if (!pp || grpMode() === 'member') return '';
     var n = cart.reduce(function(t,l){ return t + ((pp.items || []).indexOf(l.name) >= 0 ? l.qty : 0); }, 0);
     return n % 2 ? '<div class="hint">' + T('再加一杯招牌特調或奶蓋，就能湊' + pp.title + '。', 'Add one more specialty or milk foam tea to get ' + (pp.en ? pp.en.title : pp.title) + '.') + '</div>' : ''; })() +
-  (!discount() ? '<div class="hint">' + T('前一天 ' + p.cutoff + ' 前預購滿 ' + p.cups + ' 杯打 ' + zhZhe(preRate(orderDay())) + (cups() >= p.cups ? '，日期選明天以後就有折扣。' : '。'),
-     'Order ' + p.cups + '+ cups by ' + p.cutoff + ' the day before for ' + enOff(preRate(orderDay())) + (cups() >= p.cups ? ' — pick tomorrow or later to get it.' : '.')) + '</div>' : '');
+  (grpMode() === 'member' ? '<div class="hint">' + T('原價，折扣整團一起算。', 'Full price — the discount is applied to the whole group.') + '</div>' :
+   !discount() ? '<div class="hint">' + T('前一天 ' + p.cutoff + ' 前預購滿 ' + p.cups + ' 杯打 ' + zhZhe(preRate(orderDay())) + (cups() >= p.cups ? '，日期選明天以後就有折扣。' : '。'),
+     'Order ' + p.cups + '+ cups by ' + p.cutoff + ' the day before for ' + enOff(preRate(orderDay())) + (cups() >= p.cups ? ' — pick tomorrow or later to get it.' : '.')) + '</div>' : '') +
+  (grpMode() || cups() < 3 || !GRP_READY || S.groupOrder === false || !S.orderEndpoint ? '' : '<div class="hint">' + T('同事一起訂？', 'Ordering for coworkers? ') + '<a href="#" class="grp-new">' + T('開一團讓大家自己點 →', 'Start a group order →') + '</a></div>');
 }
 $('bags').addEventListener('input', refresh);
 $('bMinus').addEventListener('click', function(){ $('bags').value = Math.max(0, bags()-1); refresh(); });
@@ -863,12 +896,13 @@ $('code').addEventListener('input', refresh);
 
 function refresh(){
   renderMenu(); renderLines();
+  if (GID && GRP && !GSUBMIT) renderGrpSteps();
   var t = listSubtotal(), min = minOrder();  // 外送低消一律用原價（任何優惠前）的飲料金額算
   $('bar').hidden = !cart.length || orderingPaused();
   $('tot').textContent = money(total());
   $('meter').hidden = !min;
   $('meterFill').style.width = min ? Math.min(100, t/min*100) + '%' : '0';
-  $('need').textContent = min && t < min ? T('外送還差 ','Delivery needs ') + money(min - t) + T('',' more') : T(cups() + ' 杯・' + mode(), cups() + (cups()===1?' cup':' cups') + ' · ' + (mode()==='自取' ? 'Pickup' : 'Delivery'));
+  $('need').textContent = grpMode() === 'member' ? T(cups() + ' 杯・揪團', cups() + (cups()===1?' cup':' cups') + ' · Group') : min && t < min ? T('外送還差 ','Delivery needs ') + money(min - t) + T('',' more') : T(cups() + ' 杯・' + mode(), cups() + (cups()===1?' cup':' cups') + ' · ' + (mode()==='自取' ? 'Pickup' : 'Delivery'));
   $('submitBtn').disabled = !!(min && t < min);
   updBtn();
   saveCart();
@@ -882,6 +916,7 @@ function firstMissing(){
 }
 function updBtn(){
   if ($('submitBtn').dataset.busy) return;
+  if (grpMode() === 'member'){ $('submitBtn').textContent = !$('grpName').value.trim() ? T('填你的名字','Your name') + ' ↓' : GME && GME.mid && grpMine() ? T('更新','Update') : T('加入揪團','Join the group'); return; }
   $('submitBtn').textContent = firstMissing() ? T('填寫取餐資料','Your details') + ' ↓' : T('送出訂單','Place order');
 }
 $('slip').addEventListener('input', updBtn);
@@ -894,7 +929,8 @@ function collect(){
   return { type: 'order', mode: m, subtotal: subtotal(), discount: discount(), total: total(),
     bags: bags(), bagFee: bagFee(),
     promo: deal ? deal.title : '', promoDetail: deal ? deal.detail : [], code: $('code').value.trim().toUpperCase(),
-    items: cart.map(function(l){ return { name: l.name, opts: l.opts, qty: l.qty, unit: unitOfLine(l) }; }),
+    items: cart.map(function(l){ var x = { name: l.name, opts: l.opts, qty: l.qty, unit: unitOfLine(l) }; if (l.who) x.who = l.who; return x; }),
+    gid: grpMode() === 'submit' ? GID : '', gkey: grpMode() === 'submit' ? GKEY : '',
     dist: m==='自取' ? '' : distLabel(+$('dist').value, 'zh'),
     company: m==='外送' ? $('company').value.trim() : '', addr: m==='自取' ? '' : $('addr').value.trim(),
     name: $('name').value.trim(), mobile: isMobile($('tel').value) ? $('tel').value.trim() : '', landline: isMobile($('tel').value) ? '' : $('tel').value.trim(),
@@ -937,7 +973,7 @@ function orderText(o, no, lang){
   L.push('姓名：' + o.name + '　電話：' + o.tel);
   if (o.addr) L.push('地址：' + o.addr + '（' + o.dist + '）');
   L.push('—');
-  o.items.forEach(function(l){ L.push(l.name + '　' + l.opts, '　單價 $' + l.unit + ' × ' + l.qty + ' 杯 = $' + l.unit*l.qty); });
+  o.items.forEach(function(l){ L.push(l.name + '　' + l.opts, '　單價 $' + l.unit + ' × ' + l.qty + ' 杯 = $' + l.unit*l.qty); if (l.who) L.push('　👤 ' + l.who); });
   if (o.bags) L.push('塑膠袋 ×' + o.bags + '　$' + o.bagFee);
   L.push('—');
   if (o.discount){
@@ -956,7 +992,7 @@ function receiptHtml(o, no){
     '<b style="color:var(--ink)">' + esc(o.mode === '自取' ? T('自取', 'Pickup') : T('外送', 'Delivery')) + '｜' + esc(EN() ? o.dayLabelEn : o.dayLabel) + ' ' + esc(o.time) + '</b><br>' +
     (o.company ? esc(o.company) + '　' : '') + esc(o.name) + '　' + esc(o.tel || [o.mobile, o.landline].filter(Boolean).join(' ／ ')) +
     (o.addr ? '<br>' + esc(o.addr) + '（' + esc(EN() ? distLabel(+$('dist').value, 'en') : o.dist) + '）' : '') + '</div>';
-  o.items.forEach(function(l){ h += r(esc(N(l.name)) + ' ×' + l.qty, esc(optsT(l.opts)) + (l.qty > 1 ? T('　單價 ', ' · each ') + money(l.unit) : ''), money(l.unit * l.qty)); });
+  o.items.forEach(function(l){ h += r(esc(N(l.name)) + ' ×' + l.qty, esc(optsT(l.opts)) + (l.qty > 1 ? T('　單價 ', ' · each ') + money(l.unit) : '') + (l.who ? '<br>👤 ' + esc(l.who) : ''), money(l.unit * l.qty)); });
   if (o.bags) h += r(T('塑膠袋 ×', 'Plastic bags ×') + o.bags, '', money(o.bagFee));
   if (o.discount) h += r(T('優惠：', 'Discount: ') + esc(T(o.promo, o.promoEn || o.promo)), '', '−' + money(o.discount));
   h += r(T('共 ' + cupsN + ' 杯', cupsN + (cupsN === 1 ? ' cup' : ' cups')), '', money(o.total), 'tot');
@@ -973,6 +1009,7 @@ function orderTextEn(o, no){
   o.items.forEach(function(l){
     var opts = l.opts.split('／').map(function(x){ return x.charAt(0)==='加' && S.en[x.slice(1)] ? '+ ' + S.en[x.slice(1)] : nm(x); }).join(' / ');
     L.push(nm(l.name) + '  ' + opts, '  $' + l.unit + ' × ' + l.qty + ' = $' + l.unit*l.qty);
+    if (l.who) L.push('  👤 ' + l.who);
   });
   if (o.bags) L.push('Plastic bags ×' + o.bags + '  $' + o.bagFee);
   L.push('—');
@@ -986,6 +1023,7 @@ function orderTextEn(o, no){
   return L.join('\n');
 }
 $('submitBtn').addEventListener('click', function(){
+  if (grpMode() === 'member'){ grpJoinSubmit(); return; }
   var fm = firstMissing();
   if (fm && cart.length){
     var f = $(fm), box = f.closest('.row2') || f.closest('.field');
@@ -1085,8 +1123,9 @@ function showMine(){
   el.innerHTML = T('已帶入上次填的資料（只存在這支手機）。', 'Filled in from your last order (saved only on this phone). ') + '<button type="button" id="mineClear">' + T('清除','Clear') + '</button>';
   $('mineClear').onclick = function(){ lsSet('me', null); ME_KEYS.forEach(function(k){ $(k).value = ''; }); el.hidden = true; refresh(); };
 }
-function saveCart(){ lsSet('cart', cart.length ? { t: Date.now(), cart: cart } : null); }
+function saveCart(){ if (GID) return; lsSet('cart', cart.length ? { t: Date.now(), cart: cart } : null); }
 function loadCart(){
+  if (GID) return;
   var c = lsGet('cart'); if (!c || !c.cart || Date.now() - c.t > 864e5) return;
   // 價格以現在的菜單重算，菜單上已經沒有的品項或配料就拿掉
   c.cart.forEach(function(l){ var x = lineFromMenu(l.name, l.opts, l.qty); if (x) cart.push(x); });
@@ -1159,7 +1198,12 @@ var SRV_EN = {
   '查不到訂單': 'order not found', '只能在下單的手機上取消': 'you can only cancel on the phone you ordered with',
   '店家已經處理這張單，要取消請打電話': 'the shop has already handled this order, please call to cancel',
   '剛剛已經送出好幾張單，請稍等幾分鐘再下單': 'you just placed several orders, please wait a few minutes',
-  '目前線上訂單太多，請直接打電話訂購': 'too many online orders right now, please order by phone'
+  '目前線上訂單太多，請直接打電話訂購': 'too many online orders right now, please order by phone',
+  '找不到這個揪團，請跟主揪確認連結': 'Group order not found — please check the link with the organizer', '揪團連結不正確': 'invalid group link',
+  '主揪已經送出訂單了，要加點請找主揪': 'The organizer has already placed the order — ask them to add anything',
+  '加點時間已經截止，要加點請找主揪': 'Ordering is closed — ask the organizer to add anything', '這團已經結束了': 'This group order has ended',
+  '請填你的名字': 'please enter your name', '飲料內容不正確，請重新整理網頁再點': 'invalid drinks, please reload and try again',
+  '這團人數已滿，請找主揪': 'this group is full, please ask the organizer', '剛剛開了好幾團，請稍等幾分鐘再開': 'too many groups just now, please wait a few minutes', '現在太多人在點，請稍等幾分鐘再試': 'too busy right now, please try again in a few minutes', '找不到你之前點的，請重新整理網頁': 'your earlier drinks were not found, please reload'
 };
 function itemsEn(txt){
   if (LANG !== 'en') return txt;
@@ -1307,12 +1351,300 @@ function renderPause(){
   document.body.classList.toggle('paused', on);
   if (on){ cart = []; $('bar').hidden = true; }
 }
+/* ---------- 揪團：主揪開團 → 連結傳到 LINE 群組 → 每個人點自己的、留名字 → 主揪一次送出 ---------- */
+var GID = (location.search.match(/[?&]g=([A-Za-z0-9]{6,12})/) || [])[1] || '';
+var GKEY = '', GME = null, GRP = null, GSUBMIT = false, GERR = '', GCALC = false, GRP_READY = false;
+// 後端（Code.gs）還沒更新成有揪團的版本時，不顯示「揪團訂」，避免開團失敗。新版查不存在的團會回 error，舊版不會
+(function(){
+  if (GID || !S.orderEndpoint || S.groupOrder === false) return;
+  fetch(S.orderEndpoint + '?a=group&g=check000').then(function(r){ return r.json(); })
+    .then(function(r){ if (r && r.ok === false && r.error){ GRP_READY = true; renderGrp(); } }).catch(function(){});
+})();
+(function(){
+  if (!GID) return;
+  var k = (location.search.match(/[?&]k=([a-f0-9]{16})/) || [])[1];
+  // 主揪管理連結（換手機用）：記住主揪碼後，網址拿掉 k，避免不小心把管理連結傳出去
+  if (k){ lsSet('grpHost:' + GID, k); try { history.replaceState(null, '', location.pathname + '?g=' + GID + location.hash); } catch(e){} }
+  GKEY = k || lsGet('grpHost:' + GID) || '';
+  GME = lsGet('grpMe:' + GID);
+})();
+function grpMode(){
+  if (!GID || !GRP) return '';
+  if (GSUBMIT) return 'submit';                     // 主揪正在送出整團
+  if (GRP.status === '開團中' || (GRP.isHost && GRP.status === '已截止')) return 'member';   // 點自己的飲料
+  return '';
+}
+function grpMine(){ return GRP && GME && GME.mid ? GRP.members.filter(function(m){ return m.id === GME.mid; })[0] || null : null; }
+function grpCups(){ return GRP ? GRP.members.reduce(function(s,m){ return s + m.lines.reduce(function(a,l){ return a + l.qty; }, 0); }, 0) : 0; }
+function grpSub(m){ return m.lines.reduce(function(s,l){ var x = lineFromMenu(l.name, l.opts, l.qty); return s + (x ? (salePrice(x.name, x.base, GRP.day) + x.tops) * x.qty : 0); }, 0); }
+function dtLabel(ds, t){
+  var d = new Date(ds + 'T00:00:00');
+  return EN() ? WDE[d.getDay()] + ' ' + (d.getMonth()+1) + '/' + d.getDate() + ' ' + t : (d.getMonth()+1) + '/' + d.getDate() + '（' + WD[d.getDay()] + '）' + t;
+}
+// 要拿預購折扣，主揪最晚什麼時候送出（取餐前一天 18:00）
+function grpPreCut(ds){
+  var d = new Date(ds + 'T00:00:00'); d.setDate(d.getDate() - 1);
+  return { ds: ymd(d), t: S.preorder.cutoff, date: new Date(ymd(d) + 'T' + S.preorder.cutoff + ':00') };
+}
+function grpUrl(){ return location.origin + location.pathname + '?g=' + GID; }
+function grpShareText(){
+  var dl = dtLabel(GRP.deadline.slice(0,10), GRP.deadline.slice(11));
+  return T('🧋 ' + GRP.host + ' 揪團訂紅茶媽媽！\n取餐：' + dtLabel(GRP.day, GRP.time) + '\n' + dl + ' 前點好，點自己的飲料、留名字就好 👇\n' + grpUrl(),
+    '🧋 ' + GRP.host + ' is putting together a Ma Ma Tea order!\nPickup: ' + dtLabel(GRP.day, GRP.time) + '\nPick your drink and add your name by ' + dl + ' 👇\n' + grpUrl());
+}
+function grpPost(b){ return fetch(S.orderEndpoint, { method: 'POST', body: JSON.stringify(b) }).then(function(r){ return r.json(); }); }
+function copyText(t, msg){
+  var ok = function(){ toast(msg); };
+  if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(t).then(ok, function(){ prompt('', t); });
+  else prompt('', t);
+}
+
+var grpTimer, grpShown = false;
+function loadGrp(){
+  if (!GID || !S.orderEndpoint) return;
+  clearTimeout(grpTimer);
+  fetch(S.orderEndpoint + '?a=group&g=' + encodeURIComponent(GID) + (GKEY ? '&k=' + encodeURIComponent(GKEY) : ''))
+    .then(function(r){ return r.json(); })
+    .then(function(r){
+      if (!r.ok){ GERR = srv(r.error); GRP = null; }
+      else {
+        GRP = r; GERR = '';
+        if (!r.isHost) GKEY = '';
+        if (!$('grpName').value) $('grpName').value = (GME && GME.name) || (lsGet('me') || {}).name || '';
+      }
+      renderGrp(); refresh();
+      if (!grpShown){ grpShown = true; window.scrollTo({ top: $('grpBox').getBoundingClientRect().top + window.scrollY - 12, behavior: 'instant' }); }   // 從揪團連結進來：直接看到揪團
+      if (GRP && (GRP.status === '開團中' || GRP.status === '已截止')) grpTimer = setTimeout(loadGrp, 60000);   // 每分鐘更新一次大家點的
+    })
+    .catch(function(){ GERR = T('網路不穩，請重新整理網頁。', 'Network problem — please reload.'); renderGrp(); });
+}
+document.addEventListener('visibilitychange', function(){ if (!document.hidden && GID && !GSUBMIT) loadGrp(); });
+
+function renderGrpSteps(){ var o = document.querySelector('#grpCard .steps'); if (o && grpStepKey !== stepKey()) renderGrp(); }
+var grpStepKey = '';
+function stepKey(){ return [!!cart.length, !!grpMine(), GRP && GRP.status, GSUBMIT].join(); }
+function renderGrp(){
+  grpStepKey = GRP ? stepKey() : '';
+  var box = $('grpBox'), gm = grpMode();
+  document.body.classList.toggle('grp-member', gm === 'member');
+  $('grpNameField').style.display = gm === 'member' ? '' : 'none';
+  $('grpCta').style.display = (GID || !GRP_READY || orderingPaused() || !S.orderEndpoint || S.groupOrder === false) ? 'none' : '';
+  $('grpCta').innerHTML =
+    '<button type="button" class="on" id="pickSelf"><b>🧋 ' + T('自己訂', 'Just me') + '</b><small>' + T('點好飲料，到店取', 'Pick drinks, pick up at the shop') + '</small></button>' +
+    '<button type="button" class="grp-new"><b>👥 ' + T('揪團訂', 'Group order') + '</b><small>' + T('同事各點各的，你一次送出', 'Everyone picks their own, you send one order') + '</small></button>';
+  $('pickSelf').onclick = function(){ $('cats').scrollIntoView({ block: 'start', behavior: 'smooth' }); };
+  if (!GID){ box.innerHTML = ''; return; }
+  if (!GRP){ box.innerHTML = '<div class="grp">' + (GERR ? '<p class="hint err" style="margin:0">' + esc(GERR) + '</p>' : T('載入中…', 'Loading…')) + '</div>'; return; }
+  var n = grpCups(), p = S.preorder, rate = preRate(GRP.day), pc = grpPreCut(GRP.day), preOk = new Date() < pc.date;
+  var host = GRP.isHost, mine = grpMine(), st = GRP.status, live = st === '開團中' || (host && st === '已截止');
+  var best = grpBest(), disc = best.ratio, bd = best.deal;
+  var dl = dtLabel(GRP.deadline.slice(0,10), GRP.deadline.slice(11));
+  var h = '<div class="grp" id="grpCard"><h3>👥 ' + T(esc(GRP.host) + ' 的揪團', esc(GRP.host) + '\'s group') + '</h3>' +
+    '<div class="meta"><b>' + esc(dtLabel(GRP.day, GRP.time)) + '</b>' + T(' 到店取', ' pickup') + '<br>' + esc(dl) + T(' 前點好', ' order by') + '</div>';
+  // 步驟：主揪 ① 開團 ② 邀同事 ③ 送出；參團 ① 點飲料 ② 填名字送出 ③ 等主揪送出、到店取
+  var stepNow = host ? (st === '已送出' ? 4 : GSUBMIT || st === '已截止' ? 3 : 2) : (st === '已送出' ? 4 : mine ? 3 : cart.length ? 2 : 1);
+  var stepTx = host ? [T('開團', 'Start'), T('邀同事來點', 'Invite'), T('送出整團', 'Send')]
+                    : [T('點飲料', 'Pick'), T('填名字送出', 'Join'), T('主揪送出', 'Organizer sends')];
+  if (st !== '已取消') h += '<ol class="steps">' + stepTx.map(function(t, i){ var k = i + 1; return '<li class="' + (k < stepNow ? 'done' : k === stepNow ? 'on' : '') + '">' + (k < stepNow ? '✓' : '①②③'.charAt(i)) + ' ' + esc(t) + '</li>'; }).join('') + '</ol>';
+  if (GSUBMIT){
+    h += '<p style="margin:10px 0 0">' + T('確認下面的時間和電話，按「送出訂單」。', 'Check the time and phone below, then tap "Place order".') + '</p>' +
+      '<div class="row"><button type="button" class="btn ghost" id="grpBack">' + T('返回', 'Back') + '</button></div></div>';
+    box.innerHTML = h; $('grpBack').onclick = function(){ GSUBMIT = false; cart = []; refresh(); loadGrp(); };
+    return;
+  }
+  if (st === '已送出') h += '<div class="status ok" style="margin:10px 0 0">' + T('✅ 已送出，訂單 ', '✅ Sent — order ') + onoLink(GRP.orderNo) + '</div>';
+  else if (st === '已取消') h += '<div class="status no" style="margin:10px 0 0">' + T('這團已取消', 'Cancelled') + '</div>';
+  else if (st === '已截止') h += '<div class="status wait" style="margin:10px 0 0">' + (host ? T('時間到了，確認後送出吧', 'Time\'s up — check and send') : T('已截止，要加點請找主揪', 'Closed — ask the organizer')) + '</div>';
+  if (n && (st === '開團中' || st === '已截止')){
+    var more = preOk && n < p.cups && best.sub * (1 - rate) > (bd ? bd.off : 0);
+    var tip = [T(n + ' 杯', n + ' cups')];
+    if (bd) tip.push(T(bd.title + ' 省 ' + money(bd.off), bd.titleEn + ', save ' + money(bd.off)));
+    if (more) tip.push(T('再 ' + (p.cups - n) + ' 杯打 ' + zhZhe(rate), (p.cups - n) + ' more for ' + enOff(rate)));
+    var warn = host && preOk && ((bd && bd.title.indexOf('預購') === 0) || more) ? '<br>' + T('⚠️ ' + dtLabel(pc.ds, pc.t) + ' 前送出才有預購折扣', '⚠️ Send by ' + dtLabel(pc.ds, pc.t) + ' for the pre-order discount') : '';
+    h += '<div class="bar2"><i style="width:' + Math.min(100, n / p.cups * 100) + '%"></i></div><div class="hint" style="margin:0">' + tip.join('・') + warn + '</div>';
+  }
+  h += GRP.members.map(function(m){
+    var me = mine && m.id === mine.id, sub = grpSub(m), cupsN = m.lines.reduce(function(a,l){ return a + l.qty; }, 0);
+    var acts = '';
+    if (gm === 'member' && me) acts += '<button type="button" data-ge="' + esc(m.id) + '">' + T('修改', 'Edit') + '</button>';
+    if ((gm === 'member' && me) || (host && live)) acts += '<button type="button" data-gd="' + esc(m.id) + '">' + T('刪除', 'Remove') + '</button>';
+    return '<div class="who">' + (acts ? '<span class="acts">' + acts + '</span>' : '') + '<b>' + esc(m.name) + '</b>' + (me ? T('（你）', ' (you)') : '') +
+      '　' + money(disc < 1 ? Math.round(sub * disc) : sub) + (disc < 1 ? '<s style="color:var(--muted);font-size:12px;margin-left:6px">' + money(sub) + '</s>' : '') +
+      '<div class="o">' + m.lines.map(function(l){ return esc(N(l.name)) + ' ×' + l.qty + '（' + esc(optsT(l.opts)) + '）'; }).join('<br>') + '</div></div>';
+  }).join('') || '<p class="hint">' + (host ? T('開好了！把連結傳到群組吧。', 'Ready! Share the link with your group.') : T('還沒有人點', 'No drinks yet')) + '</p>';
+  var lineHref = 'https://line.me/R/share?text=' + encodeURIComponent(grpShareText());
+  if (host && live){
+    // 主揪：邀請同事是主要動作
+    h += '<div class="lbl" style="margin-top:14px">' + T('邀同事來點', 'Invite your group') + '</div><div class="row" style="margin-top:6px">' +
+      '<a class="btn line" target="_blank" rel="noopener" href="' + lineHref + '">' + T('傳到 LINE', 'Share on LINE') + '</a>' +
+      '<button type="button" class="btn ghost" id="grpCopy">' + T('複製邀請連結', 'Copy invite link') + '</button></div>';
+  } else if (st === '開團中'){
+    // 參團的人：先點自己的；邀別人放小字
+    if (gm === 'member' && !mine) h += '<div class="row"><a class="btn leaf" href="#cats">' + T('開始點我的飲料 ↓', 'Pick my drink ↓') + '</a></div>';
+    h += '<p class="hint" style="margin:10px 0 0">' + T('還有同事沒看到？', 'Know someone else joining? ') +
+      '<a target="_blank" rel="noopener" href="' + lineHref + '">' + T('用 LINE 傳給他', 'Send on LINE') + '</a>　<a href="#" id="grpCopy">' + T('複製連結', 'Copy link') + '</a></p>';
+  }
+  if (host && live){
+    h += '<div class="row"><button type="button" class="btn leaf" id="grpSend"' + (n ? '' : ' disabled') + '>' + T('送出整團（' + n + ' 杯）', 'Send group order (' + n + ')') + '</button></div>' +
+      '<p class="hint" style="margin:8px 0 0"><a href="#" id="grpAdmin">' + T('換手機管理', 'Manage on another phone') + '</a>　<a href="#" id="grpClose">' + T('取消這團', 'Cancel group') + '</a></p>';
+  }
+  box.innerHTML = h + '</div>';
+  if ($('grpCopy')) $('grpCopy').onclick = function(e){ e.preventDefault(); copyText(grpUrl(), T('已複製連結', 'Link copied')); };
+  if ($('grpAdmin')) $('grpAdmin').onclick = function(e){ e.preventDefault(); copyText(grpUrl() + '&k=' + GKEY, T('已複製主揪專用連結，別傳到群組', 'Organizer link copied — keep it to yourself')); };
+  if ($('grpSend')) $('grpSend').onclick = grpStartSubmit;
+  if ($('grpClose')) $('grpClose').onclick = function(e){
+    e.preventDefault();
+    if (!confirm(T('確定取消這團？', 'Cancel this group order?'))) return;
+    grpPost({ type: 'group-close', gid: GID, key: GKEY }).then(function(r){ if (!r.ok) toast(srv(r.error)); loadGrp(); }).catch(function(){ toast(T('網路不穩，請再試一次', 'Network problem — try again')); });
+  };
+}
+document.addEventListener('click', function(e){
+  var a = e.target.closest('.grp-new'); if (a){ e.preventDefault(); grpNewSheet(); return; }
+  var ed = e.target.closest('[data-ge]');
+  if (ed){
+    var m = grpMine(); if (!m) return;
+    cart = []; m.lines.forEach(function(l){ var x = lineFromMenu(l.name, l.opts, l.qty); if (x) cart.push(x); });
+    $('grpName').value = m.name; refresh();
+    $('slip').scrollIntoView({ block: 'start', behavior: 'smooth' });
+    toast(T('改好按「更新」', 'Edit, then tap "Update"'));
+    return;
+  }
+  var dl = e.target.closest('[data-gd]');
+  if (dl){
+    if (!confirm(T('確定刪除這一筆？', 'Remove these drinks?'))) return;
+    var b = { type: 'group-del', gid: GID, mid: dl.dataset.gd };
+    if (GME && GME.mid === dl.dataset.gd) b.mkey = GME.mkey;
+    if (GKEY) b.key = GKEY;
+    dl.disabled = true;
+    grpPost(b).then(function(r){ if (!r.ok) toast(srv(r.error)); loadGrp(); }).catch(function(){ dl.disabled = false; toast(T('網路不穩，請再試一次', 'Network problem — try again')); });
+  }
+});
+
+// 同事送出自己點的
+function grpJoinSubmit(){
+  if (!cart.length) return;
+  var nm = $('grpName').value.trim();
+  if (!nm){ $('grpName').scrollIntoView({ block: 'center', behavior: 'smooth' }); setTimeout(function(){ try { $('grpName').focus({ preventScroll: true }); } catch(x){} }, 350); return; }
+  var btn = $('submitBtn'); btn.disabled = true; btn.dataset.busy = 1; btn.textContent = T('送出中…', 'Sending…');
+  var b = { type: 'group-join', gid: GID, name: nm, website: $('website').value,
+            lines: cart.map(function(l){ return { name: l.name, opts: l.opts, qty: l.qty }; }) };
+  if (grpMine()){ b.mid = GME.mid; b.mkey = GME.mkey; }
+  if (GKEY) b.key = GKEY;
+  var end = function(){ btn.disabled = false; delete btn.dataset.busy; updBtn(); };
+  grpPost(b).then(function(r){
+    end();
+    if (!r.ok){ showErr(srv(r.error)); loadGrp(); return; }
+    GME = { mid: r.mid, mkey: r.mkey, name: nm }; lsSet('grpMe:' + GID, GME);
+    cart = []; refresh(); showErr('');
+    toast(T('點好了！', 'You\'re in!'));
+    $('grpBox').scrollIntoView({ block: 'start', behavior: 'smooth' });
+    loadGrp();
+  }).catch(function(){ end(); showErr(T('沒有送出：網路不穩，請再按一次。', 'Not sent — network problem. Please try again.')); });
+}
+
+// 把大家點的合併（同樣的飲料合在一起，標上是誰的）
+function grpMerged(){
+  var merged = [], lost = 0;
+  GRP.members.forEach(function(m){ m.lines.forEach(function(l){
+    var x = lineFromMenu(l.name, l.opts, l.qty); if (!x){ lost += l.qty; return; }
+    var tag = m.name + (l.qty > 1 ? '×' + l.qty : '');
+    var same = merged.filter(function(y){ return y.name === x.name && y.opts === x.opts; })[0];
+    if (same){ same.qty = Math.min(99, same.qty + x.qty); same.who += '、' + tag; } else { x.who = tag; merged.push(x); }
+  }); });
+  merged.lost = lost;
+  return merged;
+}
+// 整團現在送出的話，網站會自動選哪個優惠（和一般訂單一樣：預購折扣、雙杯、買一送一…擇一，選最划算的）
+function grpBest(){
+  var keep = cart; GCALC = true;
+  try { cart = grpMerged(); var sub = subtotal(), d = bestDeal(); return { sub: sub, deal: d, ratio: sub && d ? (sub - d.off) / sub : 1 }; }
+  finally { cart = keep; GCALC = false; }
+}
+// 主揪送出：合併成一張訂單，接下來走一般的送出流程
+function grpStartSubmit(){
+  var merged = grpMerged(), lost = merged.lost;
+  if (!merged.length){ toast(T('還沒有人點', 'No drinks yet')); return; }
+  cart = merged; GSUBMIT = true;
+  if (!$('name').value.trim()) $('name').value = GRP.host;
+  if (!$('tel').value.trim() && GRP.tel) $('tel').value = GRP.tel;
+  renderMode();
+  if ([].some.call($('day').options, function(x){ return x.value === GRP.day; })){ $('day').value = GRP.day; renderTimes(); }
+  if (slotsFor($('day').value).indexOf(GRP.time) >= 0) $('time').value = GRP.time;
+  renderGrp(); refresh();
+  $('slip').scrollIntoView({ block: 'start', behavior: 'smooth' });
+  if ($('day').value !== GRP.day || $('time').value !== GRP.time)
+    showErr(T('原本的取餐時間 ' + dtLabel(GRP.day, GRP.time) + ' 已經不能選了，請重新選時間。', 'The original pickup time ' + dtLabel(GRP.day, GRP.time) + ' is no longer available — please pick another.'), 'day');
+  if (lost) toast(T('有 ' + lost + ' 杯的品項菜單上已經沒有了，請大家改點', lost + ' drinks are no longer on the menu'));
+}
+
+// 開團
+function grpDeadlines(ds, t){
+  var now = new Date(), nowS = ymd(now) + ' ' + hm(now.getHours()*60 + now.getMinutes() + 10);
+  var prev = new Date(ds + 'T00:00:00'); prev.setDate(prev.getDate() - 1); var pv = ymd(prev);
+  var c = [{ v: pv + ' ' + hm(toMin(S.preorder.cutoff) - 60), tip: T('（建議，可拿預購折扣）', ' (recommended)') },
+           { v: pv + ' 12:00', tip: '' }];
+  if (t){ c.push({ v: ds + ' ' + hm(Math.max(0, toMin(t) - 120)), tip: '' }); c.push({ v: ds + ' ' + hm(Math.max(0, toMin(t) - 60)), tip: '' }); }
+  var seen = {};
+  return c.filter(function(x){ if (seen[x.v] || x.v <= nowS || (t && x.v >= ds + ' ' + t)) return false; seen[x.v] = 1; return true; })
+          .sort(function(a,b){ return a.v < b.v ? -1 : 1; });
+}
+function grpNewSheet(){
+  if (!S.orderEndpoint || orderingPaused()){ toast(T('目前無法開團，請打 ', 'Not available right now. Call ') + S.phone); return; }
+  var me = lsGet('me') || {};
+  var opts = [].filter.call($('day').options, function(x){ return x.value > ymd(new Date()); });
+  if (!opts.length) opts = [].slice.call($('day').options);
+  $('sheetBody').innerHTML = '<h3 id="sheetTitle">' + T('開一團', 'Start a group order') + '</h3>' +
+    '<p class="hint" style="margin:0 0 12px">' + T('開好後把連結傳到群組就好。', 'Then just share the link with your group.') + '</p>' +
+    '<div class="field"><label for="gnName">' + T('你的名字', 'Your name') + '</label><input id="gnName" maxlength="20" autocomplete="name"></div>' +
+    '<div class="field"><label for="gnTel">' + T('電話（只有店家看得到）', 'Phone (only the shop sees it)') + '</label><input id="gnTel" type="tel" inputmode="tel" autocomplete="tel"></div>' +
+    '<div class="row2"><div class="field"><label for="gnDay">' + T('取餐日期', 'Pickup date') + '</label><select id="gnDay">' + opts.map(function(x){ return '<option value="' + esc(x.value) + '">' + esc(x.textContent) + '</option>'; }).join('') + '</select></div>' +
+    '<div class="field"><label for="gnTime">' + T('時間', 'Time') + '</label><select id="gnTime"></select></div></div>' +
+    '<div class="field"><label for="gnDl">' + T('大家幾點前點好', 'Everyone orders by') + '</label><select id="gnDl"></select></div>' +
+    '<div class="hint err" id="gnErr" hidden></div>' +
+    '<div style="display:flex;gap:10px;margin-top:14px"><button type="button" class="btn ghost" id="gnCancel" style="flex:1">' + T('取消', 'Cancel') + '</button>' +
+    '<button type="button" class="btn leaf" id="gnGo" style="flex:2">' + T('開團', 'Create') + '</button></div>';
+  $('sheetBody').onchange = null;
+  $('gnName').value = me.name || ''; $('gnTel').value = me.tel || me.tel2 || '';
+  var times = function(){
+    var keep = $('gnTime').value, l = slotsFor($('gnDay').value);
+    $('gnTime').innerHTML = l.map(function(t){ return '<option>' + t + '</option>'; }).join('');
+    if (l.indexOf(keep) >= 0) $('gnTime').value = keep;
+    else if (l.indexOf('12:00') >= 0) $('gnTime').value = '12:00';
+    dls();
+  };
+  var dls = function(){
+    var l = grpDeadlines($('gnDay').value, $('gnTime').value);
+    $('gnDl').innerHTML = l.map(function(x){ return '<option value="' + x.v + '">' + esc(dtLabel(x.v.slice(0,10), x.v.slice(11)) + x.tip) + '</option>'; }).join('');
+    var rec = l.filter(function(x){ return x.tip; })[0]; if (rec) $('gnDl').value = rec.v;
+  };
+  $('gnDay').onchange = times; $('gnTime').onchange = dls;
+  times();
+  showSheet();
+  $('gnCancel').onclick = closeSheet;
+  $('gnGo').onclick = function(){
+    var err = function(m){ $('gnErr').hidden = !m; $('gnErr').textContent = m; };
+    var b = { type: 'group-new', name: $('gnName').value.trim(), tel: $('gnTel').value.trim(), day: $('gnDay').value, time: $('gnTime').value, deadline: $('gnDl').value };
+    if (!b.name) return err(T('請填主揪名字。', 'Please enter your name.'));
+    if (String(b.tel).split(/#|分機|轉|ext/i)[0].replace(/\D/g, '').length < 8) return err(T('請留一支電話（手機或市話加區碼）。', 'Please leave a phone number.'));
+    if (!b.day || !b.time) return err(T('這幾天沒有可預訂的時段，請直接打 ', 'No time slots available — please call ') + S.phone);
+    if (!b.deadline) return err(T('時間太趕了，請選晚一點的取餐時間。', 'Too soon — please pick a later pickup time.'));
+    var go = $('gnGo'); go.disabled = true; go.textContent = T('開團中…', 'Creating…');
+    grpPost(b).then(function(r){
+      if (!r.ok){ go.disabled = false; go.textContent = T('開團', 'Create'); return err(srv(r.error)); }
+      lsSet('grpHost:' + r.gid, r.key);
+      var m = lsGet('me') || {}; m.name = m.name || b.name; if (!m.tel && !m.tel2){ if (isMobile(b.tel)) m.tel = b.tel; else m.tel2 = b.tel; } lsSet('me', m);
+      location.href = location.pathname + '?g=' + r.gid + '#order';
+    }).catch(function(){ go.disabled = false; go.textContent = T('開團', 'Create'); err(T('網路不穩，請再按一次。', 'Network problem — please try again.')); });
+  };
+}
+
 $('langBtn').addEventListener('click', function(){
   LANG = EN() ? 'zh' : 'en';
   try { localStorage.setItem('lang', LANG); } catch(e){}
-  closeSheet(); applyStatic(); renderStatic(); renderDist(); renderMode(); refresh(); renderPause();
+  closeSheet(); applyStatic(); renderStatic(); renderDist(); renderMode(); refresh(); renderPause(); renderGrp();
 });
 applyStatic(); renderStatic(); renderDist(); loadMe(); loadCart(); renderMode(); renderDistHelp(); refresh(); renderPause(); renderMyOrders();
+renderGrp(); loadGrp();
 
 /* ---------- 回頂部：往下捲一段後出現，位置避開底部訂單列 ---------- */
 (function(){
