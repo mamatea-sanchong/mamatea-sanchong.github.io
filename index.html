@@ -1410,8 +1410,8 @@ function renderGrp(){
   $('grpCta').hidden = !!GID || orderingPaused() || !S.orderEndpoint || S.groupOrder === false;
   $('grpCta').innerHTML = '<b style="color:var(--indigo)">' + T('揪團', 'Group order') + '</b>　' + T('公司、朋友要一起訂？', 'Ordering with coworkers? ') +
     '<button type="button" class="grp-new">' + T('開一團', 'Start a group') + '</button>' +
-    T('，把連結傳到 LINE 群組，每個人自己點、留名字，你一次送出。滿 ' + S.preorder.cups + ' 杯一樣有預購折扣。',
-      ', share the link in your LINE group, everyone picks their own drink, and you send one order. ' + S.preorder.cups + '+ cups still get the pre-order discount.');
+    T('，把連結傳到 LINE 群組，每個人自己點、留名字，你一次送出。優惠和一般訂單一樣自動算。',
+      ', share the link in your LINE group, everyone picks their own drink, and you send one order. Discounts apply just like a regular order.');
   if (!GID){ box.innerHTML = ''; return; }
   if (!GRP){ box.innerHTML = '<div class="grp">' + (GERR ? '<p class="hint err" style="margin:0">' + esc(GERR) + '</p>' : T('揪團載入中…', 'Loading group order…')) + '</div>'; return; }
   var n = grpCups(), p = S.preorder, rate = preRate(GRP.day), pc = grpPreCut(GRP.day), preOk = new Date() < pc.date;
