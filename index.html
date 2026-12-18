@@ -1415,7 +1415,7 @@ function loadGrp(){
       else {
         GRP = r; GERR = '';
         if (!r.isHost) GKEY = '';
-        if (!$('grpName').value) $('grpName').value = (GME && GME.name) || (lsGet('me') || {}).name || '';
+        if (!$('grpName').value) $('grpName').value = (GME && GME.name) || (lsGet('me') || {}).name || (GRP.isHost ? GRP.host : '') || '';
       }
       renderGrp(); refresh();
       if (!grpShown){ grpShown = true; window.scrollTo({ top: $('grpBox').getBoundingClientRect().top + window.scrollY - 12, behavior: 'instant' }); }   // 從揪團連結進來：直接看到揪團
@@ -1486,6 +1486,9 @@ function renderGrp(){
         '<button type="button" class="btn ghost" id="grpCopy">' + T('複製邀請連結', 'Copy invite link') + '</button></div>'
       : '<div class="row" style="margin-top:6px"><button type="button" class="btn line" id="grpCopyMsg">' + T('複製邀請訊息', 'Copy invite message') + '</button></div>' +
         '<p class="hint" style="margin:6px 0 0">' + T('按下後，打開 LINE 電腦版，貼到群組就好。', 'Then paste it into your LINE group.') + '</p>');
+    // 主揪自己也要喝：直接在這頁點，不用透過 LINE 連結
+    h += mine ? '' : '<div class="lbl" style="margin-top:14px">' + T('您自己也要喝？', 'Want a drink yourself?') + '</div>' +
+      '<div class="row" style="margin-top:6px"><a class="btn ghost" href="#cats">' + T('直接在這裡點我的飲料 ↓', 'Pick my drink here ↓') + '</a></div>';
   } else if (st === '開團中'){
     // 參團的人：先點自己的；邀別人放小字
     if (gm === 'member' && !mine) h += '<div class="row"><a class="btn leaf" href="#cats">' + T('開始點我的飲料 ↓', 'Pick my drink ↓') + '</a></div>';
