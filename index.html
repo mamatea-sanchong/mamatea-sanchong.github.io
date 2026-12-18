@@ -1457,7 +1457,8 @@ function renderGrp(){
     return;
   }
   if (st === '已送出') h += '<div class="status ok" style="margin:10px 0 0">' + T('✅ 已送出，訂單 ', '✅ Sent — order ') + onoLink(GRP.orderNo) + '</div>';
-  else if (st === '已取消') h += '<div class="status no" style="margin:10px 0 0">' + T('這團已取消', 'Cancelled') + '</div>';
+  else if (st === '已取消') h += '<div class="status no" style="margin:10px 0 0">' + T('這團已取消', 'This group order was cancelled') + '</div>' +
+    '<div class="row"><a class="btn leaf" href="' + esc(location.pathname) + '">' + T('回到首頁，重新點', 'Back to home to order again') + '</a></div>';
   else if (st === '已截止') h += '<div class="status wait" style="margin:10px 0 0">' + (host ? T('時間到了，確認後送出吧', 'Time\'s up — check and send') : T('已截止，要加點請找主揪', 'Closed — ask the organizer')) + '</div>';
   if (n && (st === '開團中' || st === '已截止')){
     var more = preOk && n < p.cups && best.sub * (1 - rate) > (bd ? bd.off : 0);
@@ -1475,7 +1476,7 @@ function renderGrp(){
     return '<div class="who">' + (acts ? '<span class="acts">' + acts + '</span>' : '') + '<b>' + esc(m.name) + '</b>' + (me ? T('（你）', ' (you)') : '') +
       '　' + money(disc < 1 ? Math.round(sub * disc) : sub) + (disc < 1 ? '<s style="color:var(--muted);font-size:12px;margin-left:6px">' + money(sub) + '</s>' : '') +
       '<div class="o">' + m.lines.map(function(l){ return esc(N(l.name)) + ' ×' + l.qty + '（' + esc(optsT(l.opts)) + '）'; }).join('<br>') + '</div></div>';
-  }).join('') || '<p class="hint">' + (host ? T('開好了！把連結傳到群組吧。', 'Ready! Share the link with your group.') : T('還沒有人點', 'No drinks yet')) + '</p>';
+  }).join('') || (st === '已取消' ? '' : '<p class="hint">' + (host ? T('開好了！把連結傳到群組吧。', 'Ready! Share the link with your group.') : T('還沒有人點', 'No drinks yet')) + '</p>');
   var lineHref = 'https://line.me/R/share?text=' + encodeURIComponent(grpShareText());
   if (host && live){
     // 主揪：邀請同事是主要動作。電腦沒有 LINE App 可接，改成複製訊息再貼到 LINE 電腦版
