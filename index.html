@@ -847,7 +847,8 @@ function slotsFor(ds, md){
   if (ds === ymd(now)){
     var nowMin = now.getHours()*60 + now.getMinutes(), cut = (S.sameDayCutoff || {})[d.getDay()];
     if (cut && nowMin > toMin(cut)) return [];   // 今天的線上訂購已截止
-    start = Math.max(start, Math.ceil((nowMin + S.leadMinutes)/15)*15);
+    var lead = (S.leadMinutesByMode || {})[md]; if (lead == null) lead = S.leadMinutes;
+    start = Math.max(start, Math.ceil((nowMin + lead)/15)*15);
   }
   var out = []; for (var m = start; m <= end; m += 15) out.push(hm(m)); return out;
 }
