@@ -2,6 +2,9 @@
    紅茶媽媽 三重神農店：網站內容
    要改菜單、價格、公告、營業時間，只要改這個檔案。
    ===================================================================== */
+// 雙杯 99 可以選的品項（招牌特調 8 款＋奶蓋 7 款），改這裡兩段雙杯 99 都會一起改
+var PAIR99 = ['黃金柳橙綠','蘋果紅茶','蘋果青茶','蜂蜜凍檸檬青茶','甘蔗青茶','檸檬愛玉','檸檬愛玉紅茶','冬瓜檸檬愛玉','奶蓋紅玉紅茶','奶蓋蜜香紅茶','奶蓋阿薩姆紅茶','奶蓋四季青茶','奶蓋茉香綠茶','奶蓋金萱茶','奶蓋蕎麥茶'];
+
 window.SITE = {
   storeName: '紅茶媽媽',
   branch: '三重神農店',
@@ -26,7 +29,7 @@ window.SITE = {
   // 揪團：菜單下面的「開一團」。要關掉改成 false（已經開的團連結還是能用）
   groupOrder: true,
   // 暫停外送：true＝網站只能選到店自取；要恢復外送改成 false
-  deliveryOff: true,
+  deliveryOff: false,
 
   orderEndpoint: 'https://script.google.com/macros/s/AKfycbzk2CTeRzCQkpwKTYddIx7swi7cGdcXuW6FDVyTdTAJFWwbbKmS1uHj9znbSvXQ5G1c/exec',
 
@@ -35,20 +38,22 @@ window.SITE = {
   news: [
     { date: '2027-02-04', until: '2027-02-10', text: '春節公休 2/4（四）–2/10（三），2/11（四）恢復營業。祝大家新年快樂。',
       en: 'Closed Feb 4–10 for the Lunar New Year. Back on Feb 11 (Thu). Happy New Year!' },
-    { date: '2027-01-28', until: '2027-02-03', text: '週年慶最後一段：1/30–2/3 原茶買一送一。2/3（三）是年前最後營業日，春節公休到 2/10，2/11（四）恢復營業。',
-      en: 'Anniversary, final part: Jan 30–Feb 3, pure tea buy one get one free. Feb 3 is our last day before the Lunar New Year break; back on Feb 11.' },
-    { date: '2027-01-16', until: '2027-01-29', text: '週年慶第三段：1/18–1/29 前一天 18:00 前預購滿 10 杯，整筆 85 折。',
-      en: 'Anniversary, part three: Jan 18–29, order 10+ cups by 6 PM the day before for 15% off.' },
-    { date: '2027-01-02', until: '2027-01-16', text: '週年慶第二段：1/4–1/16 鮮奶茶第二杯半價，可混搭，不限杯數。',
-      en: 'Anniversary, part two: Jan 4–16, fresh milk tea 2nd cup half price. Mix and match, no limit.' },
+    { date: '2027-01-28', until: '2027-02-03', text: '2/3（三）是年前最後營業日，2/4–2/10 春節公休，2/11（四）恢復營業。',
+      en: 'Feb 3 (Wed) is our last day before the Lunar New Year break. Closed Feb 4–10, back on Feb 11 (Thu).' },
+    { date: '2027-01-16', until: '2027-01-29', text: '1/18 起雙杯 99 恢復。1/18–1/29 尾牙、拜拜、團購：前一天 18:00 前預購滿 10 杯，整筆 85 折，全品項可混搭。',
+      en: '2 drinks for $99 is back from Jan 18. Jan 18–29: order 10+ cups of anything by 6 PM the day before for 15% off the whole order.' },
+    { date: '2027-01-02', until: '2027-01-16', text: '開店一週年，謝謝你。1/4–1/16 週年慶，原茶買一送一：原茶全品項任搭，買幾杯送幾杯，送價低的那杯。這兩週雙杯 99 暫停，1/18 恢復。',
+      en: 'We turn one — thank you! Jan 4–16: pure tea buy one get one free, mix any pure teas, no limit (the cheaper cup is free). 2 drinks for $99 pauses these two weeks and returns Jan 18.' },
     { date: '2026-12-28', until: '2027-01-01', text: '1/1（五）元旦公休一天，1/2（六）照常營業。',
       en: 'Closed on Jan 1 (Fri). Open as usual on Jan 2.' },
-    { date: '2026-12-19', until: '2027-01-02', text: '週年慶 12/21–2/3：12/21–1/2 原茶買一送一；1/4–1/16 鮮奶茶第二杯半價；1/18–1/29 預購 10 杯 85 折；1/30–2/3 原茶買一送一。',
-      en: 'Anniversary, Dec 21–Feb 3: pure tea BOGO (Dec 21–Jan 2), fresh milk tea 2nd cup half price (Jan 4–16), pre-order 10+ cups 15% off (Jan 18–29), pure tea BOGO again (Jan 30–Feb 3).' },
-    { date: '2026-11-24', until: '2026-12-19', text: '週一、四第二杯半價（11/26–12/19）：同一筆訂單每兩杯，較便宜的那杯半價。',
-      en: 'Mon & Thu, 2nd cup half price (Nov 26–Dec 19): in each order, every second (cheaper) cup is half price.' },
-    { date: '2026-11-19', text: '開放線上訂購：到店自取可以在網站上下單（外送暫停中）。',
-      en: 'Online ordering is open for pickup (delivery is paused for now).' },
+    { date: '2026-12-19', until: '2027-01-02', text: '12/21 起每天都有雙杯 99：招牌特調、奶蓋系列任選兩杯 99 元，可混搭，加料另計（原茶、奶茶、鮮奶茶不適用）。週一四第二杯半價 12/19 結束。',
+      en: 'From Dec 21, every day: any 2 specialty or milk foam teas for $99, mix and match, toppings extra (not for pure tea, milk tea or fresh milk tea). Mon & Thu 2nd-cup-half-price ends Dec 19.' },
+    { date: '2026-11-24', until: '2026-12-19', text: '週一、四第二杯半價（11/26–12/19）：可混搭、不限杯數，同一筆訂單裡最便宜的一半杯數半價。',
+      en: 'Mon & Thu, 2nd cup half price (Nov 26–Dec 19): mix and match, no limit — the cheapest half of the cups in your order are half price.' },
+    { date: '2026-11-23', text: '網站外送開放：2 公里內滿 $300 外送。週一到週五外送到 14:30，週六照營業時間；其他時間請提前來電 0987-590818 安排。',
+      en: 'Delivery is now available online: $300 minimum within 2 km. Mon–Fri until 14:30, Saturday during regular hours. For other times, please call 0987-590818.' },
+    { date: '2026-11-19', text: '開放線上訂購：到店自取可以在網站上下單。',
+      en: 'Online ordering is open for pickup.' },
     { date: '2026-11-12', text: '前一天 18:00 前預購滿 10 杯，整筆打 9 折。',
       en: 'Order 10+ cups by 6 PM the day before and get 10% off the whole order.' },
   ],
@@ -56,10 +61,14 @@ window.SITE = {
   // 營業時間：0=週日 … 6=週六，沒寫的那天公休
   hours: {1:['11:00','14:00'],2:['11:00','19:00'],3:['11:00','19:00'],4:['11:00','14:00'],5:['11:00','19:00'],6:['12:00','18:00']},
   leadMinutes: 40,       // 當天訂單至少提前幾分鐘
+  firstSlotAfterOpen: {1:0, 2:0, 3:0, 4:0, 5:0, 6:0},  // 開店後幾分鐘開始有取餐時段（0=週日…6=週六）；沒寫的那天＝30 分鐘。週一到五 11:00、週六 12:00 就能取
   sameDayCutoff: {},     // 當天的單最晚幾點前要下，例：{1:'13:00', 4:'13:00'}。沒寫的那天＝取餐時間要比現在晚 leadMinutes 分鐘
   staffUntil: {1:'14:30', 4:'14:30'},  // 店員在店裡到幾點（沒寫的那天＝打烊時間）。網站最晚的取餐／外送時段就到這裡；之後下的單，網站會告訴客人「開店後確認」
   promoLeadDays: 2,      // 活動開始前幾天，首頁先出現預告卡（公告的上架日在 news 的 date 設定）
   daysAhead: 6,          // 可以預訂幾天後
+  deliveryLatest: {1:'14:30', 2:'14:30', 3:'14:30', 4:'14:30', 5:'14:30'},  // 外送最晚送達時間（0=週日…6=週六）；週一到五只到 14:30，週六照營業時間
+  deliveryLatestNote: '週一到週五外送只到 14:30，其他時間請提前來電安排；週六照營業時間外送。',
+  deliveryLatestNoteEn: 'Mon–Fri, delivery runs until 14:30 only — for other times, please call ahead. Saturday deliveries follow regular hours.',
   groupLatest: '14:30',  // 團購／下午茶最晚送達時間
   delivery: { baseKm: 2, baseMin: 300, stepPerKm: 100, maxKm: 4 }, // 2 公里內滿 300，每多 1 公里低消 +100；超過 maxKm 不設低消，建議來電確認
   // 公休日：網站不能選這些天取貨／外送。單一天寫日期；連續幾天寫 { start, end }，end 空著表示「還沒決定哪天開工」
@@ -77,34 +86,38 @@ window.SITE = {
   preorder: { cups: 10, cutoff: '18:00', rate: 0.9 },              // 前一天 18:00 前預購滿 10 杯打 9 折
 
   // 促銷活動：日期到了自動上架、過期自動下架。整筆優惠（第二杯半價、滿額折、優惠碼、預購 9 折）擇一，自動選最划算的
-  //   second-half 第二杯半價（每兩杯，較便宜的那杯半價）
+  //   second-half 第二杯半價（N 杯裡最便宜的一半杯數半價，例：4 杯 → 最便宜的 2 杯半價；單數杯多的那杯原價）
   //   bogo        買一送一（每兩杯，較便宜的那杯免費）
   //               second-half 和 bogo 都可加 cat: '原茶' 限定品類、max: 5 每單最多幾杯
   //   item-price  指定品項特價，例：items: {'紅玉鮮奶茶': 60}；或整類折價，例：cat: '鮮奶茶', off: 10
+  //   pair-price  任選兩杯合計固定價，例：price: 99, items: [...]（價格以飲料原價計，加料另外算；單數多的那杯原價）
+  //               hideEnd: 1 首頁卡片不顯示結束日
   //   spend-off   滿額折，例：min: 500, off: 50
   //   preorder    指定期間預購折扣改成別的折數，例：rate: 0.85（以取貨日計算）
   //   code        優惠碼，例：code: 'FACTORY', rate: 0.95（不會顯示在首頁）
   //   days 可限定星期幾（0=週日），start / end 是開始和結束日期（含當天）
   promos: [
     { title: '週一、週四 第二杯半價', type: 'second-half', days: [1, 4], start: '2026-11-26', end: '2026-12-19',
-      note: '同一筆訂單每兩杯，較便宜的那杯半價。',
-      en: { title: 'Mon & Thu: 2nd cup half price', note: 'In each order, every second (cheaper) cup is half price.' } },
+      note: '可混搭，不限杯數：同一筆訂單裡最便宜的一半杯數半價（例：4 杯，最便宜的 2 杯半價）。',
+      en: { title: 'Mon & Thu: 2nd cup half price', note: 'Mix and match, no limit: the cheapest half of the cups in your order are half price (e.g. 4 cups → the 2 cheapest are half price).' } },
     { title: '鮮奶茶雙週 每杯折 10 元', type: 'item-price', cat: '鮮奶茶', off: 10, start: '2026-10-28', end: '2026-11-10',
       note: '鮮奶茶全品項，紅玉鮮奶茶 60、桂妃鮮奶茶 55。',
       en: { title: 'Fresh milk tea: $10 off each', note: 'All fresh milk teas.' } },
-    // 週年慶 12/21–2/3（期間不與每週優惠併用，所以週一四半價 12/19 結束）
-    { title: '週年慶｜原茶買一送一', type: 'bogo', cat: '原茶', start: '2026-12-21', end: '2027-01-02',
-      note: '原茶可混搭，每兩杯送價格較低的那杯，不限杯數。',
-      en: { title: 'Anniversary: Pure tea, buy one get one free', note: 'Mix any pure teas. In every two cups, the cheaper one is free. No limit.' } },
-    { title: '週年慶｜鮮奶茶第二杯半價', type: 'second-half', cat: '鮮奶茶', start: '2027-01-04', end: '2027-01-16',
-      note: '鮮奶茶可混搭，每兩杯較便宜的那杯半價，不限杯數。',
-      en: { title: 'Anniversary: Fresh milk tea, 2nd cup half price', note: 'Mix any fresh milk teas. In every two cups, the cheaper one is half price. No limit.' } },
-    { title: '週年慶｜預購 10 杯 85 折', type: 'preorder', rate: 0.85, start: '2027-01-18', end: '2027-01-29',
-      note: '前一天 18:00 前預購滿 10 杯，整筆 85 折（平常 9 折）。',
-      en: { title: 'Anniversary: Pre-order 10+ cups, 15% off', note: 'Order 10+ cups by 6 PM the day before: 15% off the whole order (usually 10%).' } },
-    { title: '週年慶｜原茶買一送一 再一次', type: 'bogo', cat: '原茶', start: '2027-01-30', end: '2027-02-03',
-      note: '原茶可混搭，每兩杯送價格較低的那杯，不限杯數。',
-      en: { title: 'Anniversary: Pure tea BOGO is back', note: 'Mix any pure teas. In every two cups, the cheaper one is free. No limit.' } }
+    // 12/21 起：雙杯 99 是常態價（取代週一四第二杯半價）。1/4–1/16 週年慶期間暫停，改原茶買一送一，1/18 恢復
+    { title: '雙杯 99', type: 'pair-price', price: 99, start: '2026-12-21', end: '2027-01-02',
+      items: PAIR99,
+      note: '招牌特調（黃金柳橙綠、蘋果紅茶、蘋果青茶、蜂蜜凍檸檬青茶、甘蔗青茶、檸檬愛玉、檸檬愛玉紅茶、冬瓜檸檬愛玉）、奶蓋系列（7 款）任選兩杯 99 元，可混搭，加料另計。',
+      en: { title: '2 drinks for $99', note: 'Any 2 of our signature specialty teas (Orange Green Tea, Apple Black/Oolong, Honey Jelly Lemon Oolong, Sugarcane Oolong, Lemon Aiyu, Lemon Black Tea Aiyu, Winter Melon Lemon Aiyu) or milk foam teas for $99. Mix and match; toppings extra.' } },
+    { title: '週年慶｜原茶買一送一', type: 'bogo', cat: '原茶', start: '2027-01-04', end: '2027-01-16',
+      note: '開店一週年，謝謝你。原茶全品項任搭，買幾杯送幾杯，送價格較低的那杯。',
+      en: { title: 'Anniversary: Pure tea, buy one get one free', note: 'We turn one — thank you! Mix any pure teas, no limit. In every two cups, the cheaper one is free.' } },
+    { title: '雙杯 99', type: 'pair-price', price: 99, start: '2027-01-18', end: '2027-02-03', hideEnd: 1,  // 暫定先跑到 2/3（春節前最後營業日），春節後要繼續就把 end 改掉
+      items: PAIR99,
+      note: '招牌特調（黃金柳橙綠、蘋果紅茶、蘋果青茶、蜂蜜凍檸檬青茶、甘蔗青茶、檸檬愛玉、檸檬愛玉紅茶、冬瓜檸檬愛玉）、奶蓋系列（7 款）任選兩杯 99 元，可混搭，加料另計。',
+      en: { title: '2 drinks for $99', note: 'Any 2 of our signature specialty teas (Orange Green Tea, Apple Black/Oolong, Honey Jelly Lemon Oolong, Sugarcane Oolong, Lemon Aiyu, Lemon Black Tea Aiyu, Winter Melon Lemon Aiyu) or milk foam teas for $99. Mix and match; toppings extra.' } },
+    { title: '1/18–1/29 預購 10 杯 85 折', type: 'preorder', rate: 0.85, start: '2027-01-18', end: '2027-01-29',
+      note: '尾牙、拜拜、團購：前一天 18:00 前預購滿 10 杯，整筆 85 折（平常 9 折），全品項可混搭。',
+      en: { title: 'Jan 18–29: Pre-order 10+ cups, 15% off', note: 'Order 10+ cups of anything by 6 PM the day before: 15% off the whole order (usually 10%).' } }
   ],
 
   // 英文名稱對照：新增品項時，在這裡加一行英文名（沒加的會顯示中文）
