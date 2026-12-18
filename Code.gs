@@ -30,7 +30,7 @@
 // 這個 Apps Script 部署後的網址（和網站 data.js 的 orderEndpoint 一樣）
 var WEB_URL = 'https://script.google.com/macros/s/AKfycbzk2CTeRzCQkpwKTYddIx7swi7cGdcXuW6FDVyTdTAJFWwbbKmS1uHj9znbSvXQ5G1c/exec';
 var TZ = 'Asia/Taipei';
-var MIN_LEAD = 15;   // 後端最後一道關：取餐時間至少要比現在晚幾分鐘（網站本身是 40 分鐘）
+var MIN_LEAD = 15;   // 後端最後一道關：取餐時間至少要比現在晚幾分鐘（網站本身：自取 60 分鐘、外送 40 分鐘）
 
 var SHEET_NAME = '訂單';
 var HEADERS = ['訂單編號', '下單時間', '取餐方式', '日期', '時間', '姓名', '電話', '公司', '地址', '距離',
