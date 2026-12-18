@@ -1444,18 +1444,24 @@ function renderGrp(){
       '　' + money(disc < 1 ? Math.round(sub * disc) : sub) + (disc < 1 ? '<s style="color:var(--muted);font-size:12px;margin-left:6px">' + money(sub) + '</s>' : '') +
       '<div class="o">' + m.lines.map(function(l){ return esc(N(l.name)) + ' ×' + l.qty + '（' + esc(optsT(l.opts)) + '）'; }).join('<br>') + '</div></div>';
   }).join('') || '<p class="hint">' + (host ? T('開好了！把連結傳到群組吧。', 'Ready! Share the link with your group.') : T('還沒有人點', 'No drinks yet')) + '</p>';
-  if (live || st === '開團中'){
-    h += '<div class="row">' +
-      '<a class="btn line" target="_blank" rel="noopener" href="https://line.me/R/share?text=' + encodeURIComponent(grpShareText()) + '">' + T('傳到 LINE', 'Share on LINE') + '</a>' +
-      '<button type="button" class="btn ghost" id="grpCopy">' + T('複製連結', 'Copy link') + '</button></div>';
-    if (gm === 'member' && !mine) h += '<div class="row"><a class="btn leaf" href="#cats">' + T('點我的飲料 ↓', 'Pick my drink ↓') + '</a></div>';
+  var lineHref = 'https://line.me/R/share?text=' + encodeURIComponent(grpShareText());
+  if (host && live){
+    // 主揪：邀請同事是主要動作
+    h += '<div class="lbl" style="margin-top:14px">' + T('邀同事來點', 'Invite your group') + '</div><div class="row" style="margin-top:6px">' +
+      '<a class="btn line" target="_blank" rel="noopener" href="' + lineHref + '">' + T('傳到 LINE 群組', 'Share to LINE') + '</a>' +
+      '<button type="button" class="btn ghost" id="grpCopy">' + T('複製邀請連結', 'Copy invite link') + '</button></div>';
+  } else if (st === '開團中'){
+    // 參團的人：先點自己的；邀別人放小字
+    if (gm === 'member' && !mine) h += '<div class="row"><a class="btn leaf" href="#cats">' + T('開始點我的飲料 ↓', 'Pick my drink ↓') + '</a></div>';
+    h += '<p class="hint" style="margin:10px 0 0">' + T('還有同事沒看到？', 'Know someone else joining? ') +
+      '<a target="_blank" rel="noopener" href="' + lineHref + '">' + T('用 LINE 傳給他', 'Send on LINE') + '</a>　<a href="#" id="grpCopy">' + T('複製連結', 'Copy link') + '</a></p>';
   }
   if (host && live){
     h += '<div class="row"><button type="button" class="btn leaf" id="grpSend"' + (n ? '' : ' disabled') + '>' + T('送出整團（' + n + ' 杯）', 'Send group order (' + n + ')') + '</button></div>' +
       '<p class="hint" style="margin:8px 0 0"><a href="#" id="grpAdmin">' + T('換手機管理', 'Manage on another phone') + '</a>　<a href="#" id="grpClose">' + T('取消這團', 'Cancel group') + '</a></p>';
   }
   box.innerHTML = h + '</div>';
-  if ($('grpCopy')) $('grpCopy').onclick = function(){ copyText(grpUrl(), T('已複製連結', 'Link copied')); };
+  if ($('grpCopy')) $('grpCopy').onclick = function(e){ e.preventDefault(); copyText(grpUrl(), T('已複製連結', 'Link copied')); };
   if ($('grpAdmin')) $('grpAdmin').onclick = function(e){ e.preventDefault(); copyText(grpUrl() + '&k=' + GKEY, T('已複製主揪專用連結，別傳到群組', 'Organizer link copied — keep it to yourself')); };
   if ($('grpSend')) $('grpSend').onclick = grpStartSubmit;
   if ($('grpClose')) $('grpClose').onclick = function(e){
