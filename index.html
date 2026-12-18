@@ -826,16 +826,17 @@ function renderDist(){
   $('dist').innerHTML = o;
   if (keep) $('dist').value = keep;
 }
-function slotsFor(ds){
+function slotsFor(ds, md){
   if (isClosed(ds)) return [];
+  md = md || mode();
   var d = new Date(ds + 'T00:00:00'), h = S.hours[d.getDay()];
   if (!h) return [];
   // 最晚的取餐／外送時間：店員在店裡到幾點（staffUntil，例：週一、四 14:30），沒寫就是打烊時間
   var off = (S.firstSlotAfterOpen || {})[d.getDay()];
   var start = toMin(h[0]) + (off != null ? off : 30), end = toMin((S.staffUntil || {})[d.getDay()] || h[1]);
-  if (mode() === '團購') end = Math.min(end, toMin(S.groupLatest));
+  if (md === '團購') end = Math.min(end, toMin(S.groupLatest));
   var dLate = (S.deliveryLatest || {})[d.getDay()];
-  if (mode() === '外送' && dLate) end = Math.min(end, toMin(dLate));   // 週一到五外送只到 14:30
+  if (md === '外送' && dLate) end = Math.min(end, toMin(dLate));   // 週一到五外送只到 14:30
   var now = new Date();
   if (ds === ymd(now)){
     var nowMin = now.getHours()*60 + now.getMinutes(), cut = (S.sameDayCutoff || {})[d.getDay()];
@@ -1580,22 +1581,20 @@ function grpStartSubmit(){
 }
 
 // 開團
-function grpDeadlines(ds, t){
-  var now = new Date(), nowS = ymd(now) + ' ' + hm(now.getHours()*60 + now.getMinutes() + 10);
-  var prev = new Date(ds + 'T00:00:00'); prev.setDate(prev.getDate() - 1); var pv = ymd(prev);
-  var c = [{ v: pv + ' ' + hm(toMin(S.preorder.cutoff) - 60), tip: T('（建議，可拿預購折扣）', ' (recommended)') },
-           { v: pv + ' 12:00', tip: '' }];
-  if (t){ c.push({ v: ds + ' ' + hm(Math.max(0, toMin(t) - 120)), tip: '' }); c.push({ v: ds + ' ' + hm(Math.max(0, toMin(t) - 60)), tip: '' }); }
-  var seen = {};
-  return c.filter(function(x){ if (seen[x.v] || x.v <= nowS || (t && x.v >= ds + ' ' + t)) return false; seen[x.v] = 1; return true; })
-          .sort(function(a,b){ return a.v < b.v ? -1 : 1; });
-}
+var GROUP_GAP = 120;   // 點餐截止最晚在取餐／外送前幾分鐘
+function grpNowS(){ var n = new Date(); return ymd(n) + ' ' + hm(n.getHours()*60 + n.getMinutes() + 10); }
+function grpLatest(ds, t){ var d = new Date(ds + 'T' + t + ':00'); d.setMinutes(d.getMinutes() - GROUP_GAP); return ymd(d) + ' ' + hm(d.getHours()*60 + d.getMinutes()); }
 function gnMode(){ var r = document.querySelector('input[name=gnMode]:checked'); return r ? r.value : '自取'; }
 function grpNewSheet(){
   if (!S.orderEndpoint || orderingPaused()){ toast(T('目前無法開團，請打 ', 'Not available right now. Call ') + S.phone); return; }
   var me = lsGet('me') || {};
-  var opts = [].filter.call($('day').options, function(x){ return x.value > ymd(new Date()); });
-  if (!opts.length) opts = [].slice.call($('day').options);
+  var gnDays = function(md){   // 可以選的日期跟著取餐方式（外送只到 deliveryLatest）
+    var out = [], b = new Date();
+    for (var i = 0; i <= S.daysAhead; i++){ var x = ymd(new Date(b.getFullYear(), b.getMonth(), b.getDate() + i)); if (slotsFor(x, md).length) out.push({ value: x, textContent: dtLabel(x, '').trim() }); }
+    var later = out.filter(function(x){ return x.value > ymd(b); });
+    return later.length ? later : out;
+  };
+  var opts = gnDays('自取');
   $('sheetBody').innerHTML = '<h3 id="sheetTitle">' + T('開一團', 'Start a group order') + '</h3>' +
     '<p class="hint" style="margin:0 0 12px">' + T('開好後把連結傳到群組就好。', 'Then just share the link with your group.') + '</p>' +
     '<div class="field"><label for="gnName">' + T('你的名字', 'Your name') + '</label><input id="gnName" maxlength="20" autocomplete="name"></div>' +
@@ -1603,42 +1602,59 @@ function grpNewSheet(){
     (S.deliveryOff ? '' : '<div class="lbl">' + T('取餐方式', 'Pickup or delivery') + '</div><div class="chips"><label><input type="radio" name="gnMode" value="自取" checked><span>' + T('到店自取', 'Pickup') + '</span></label><label><input type="radio" name="gnMode" value="外送"><span>' + T('外送', 'Delivery') + '</span></label></div>' +
       '<div id="gnDeliv" hidden><div class="field"><label for="gnAddr">' + T('外送地址', 'Delivery address') + '</label><input id="gnAddr" autocomplete="street-address" placeholder="' + T('例：三重區五谷王北街○○號 3 樓', 'Street, number, floor') + '"></div>' +
       '<div class="field"><label for="gnDist">' + T('離店裡多遠', 'Distance from the shop') + '</label><select id="gnDist">' + $('dist').innerHTML + '</select></div>' +
-      '<p class="hint" style="margin:-4px 0 12px">' + T(S.delivery.baseKm + ' 公里內整團滿 $' + S.delivery.baseMin + ' 就送（以原價計算）。', 'Delivery within ' + S.delivery.baseKm + ' km for group orders over $' + S.delivery.baseMin + ' (full price).') + '</p></div>') +
+      '<p class="hint" style="margin:-4px 0 12px">' + T(S.delivery.baseKm + ' 公里內整團滿 $' + S.delivery.baseMin + ' 就送（以原價計算）。' + (S.deliveryLatestNote || ''), 'Delivery within ' + S.delivery.baseKm + ' km for group orders over $' + S.delivery.baseMin + ' (full price). ' + (S.deliveryLatestNoteEn || '')) + '</p></div>') +
     '<div class="row2"><div class="field"><label for="gnDay">' + T('日期', 'Date') + '</label><select id="gnDay">' + opts.map(function(x){ return '<option value="' + esc(x.value) + '">' + esc(x.textContent) + '</option>'; }).join('') + '</select></div>' +
     '<div class="field"><label for="gnTime">' + T('時間', 'Time') + '</label><select id="gnTime"></select></div></div>' +
-    '<div class="field"><label for="gnDl">' + T('大家幾點前點好', 'Everyone orders by') + '</label><select id="gnDl"></select></div>' +
+    '<div class="lbl">' + T('大家幾點前點好', 'Everyone orders by') + '</div><div class="row2"><div class="field"><select id="gnDlDay" aria-label="' + T('截止日期', 'Deadline date') + '"></select></div>' +
+    '<div class="field"><input id="gnDlTime" type="time" step="900" aria-label="' + T('截止時間', 'Deadline time') + '"></div></div>' +
+    '<p class="hint" id="gnDlHint" style="margin:-4px 0 12px"></p>' +
     '<div class="hint err" id="gnErr" hidden></div>' +
     '<div style="display:flex;gap:10px;margin-top:14px"><button type="button" class="btn ghost" id="gnCancel" style="flex:1">' + T('取消', 'Cancel') + '</button>' +
     '<button type="button" class="btn leaf" id="gnGo" style="flex:2">' + T('開團', 'Create') + '</button></div>';
   $('sheetBody').onchange = null;
   $('gnName').value = me.name || ''; $('gnTel').value = me.tel || me.tel2 || '';
   var times = function(){
-    var keep = $('gnTime').value, l = slotsFor($('gnDay').value);
+    var keep = $('gnTime').value, l = slotsFor($('gnDay').value, gnMode());
     $('gnTime').innerHTML = l.map(function(t){ return '<option>' + t + '</option>'; }).join('');
     if (l.indexOf(keep) >= 0) $('gnTime').value = keep;
     else if (l.indexOf('12:00') >= 0) $('gnTime').value = '12:00';
     dls();
   };
+  // 截止：主揪自己選，最晚取餐／外送前 GROUP_GAP 分鐘
   var dls = function(){
-    var l = grpDeadlines($('gnDay').value, $('gnTime').value);
-    $('gnDl').innerHTML = l.map(function(x){ return '<option value="' + x.v + '">' + esc(dtLabel(x.v.slice(0,10), x.v.slice(11)) + x.tip) + '</option>'; }).join('');
-    var rec = l.filter(function(x){ return x.tip; })[0]; if (rec) $('gnDl').value = rec.v;
+    var ds = $('gnDay').value, t = $('gnTime').value; if (!ds || !t) return;
+    var lat = grpLatest(ds, t), o = '', d = new Date(), end = lat.slice(0, 10);
+    for (var i = 0; i < 10; i++){ var x = ymd(new Date(d.getFullYear(), d.getMonth(), d.getDate() + i)); if (x > end) break; o += '<option value="' + x + '">' + esc(dtLabel(x, '').trim()) + '</option>'; }
+    $('gnDlDay').innerHTML = o;
+    var pc = grpPreCut(ds), def = pc.ds + ' ' + hm(toMin(pc.t) - 60);   // 預設前一天 17:00，留一小時給主揪送出拿預購折扣
+    if (def > lat || def <= grpNowS()) def = lat;
+    $('gnDlDay').value = def.slice(0, 10); $('gnDlTime').value = def.slice(11);   // 換了取餐時間就重設成建議值
+    $('gnDlHint').textContent = T('最晚 ' + dtLabel(lat.slice(0, 10), lat.slice(11)) + '（取餐前 2 小時）。想拿預購折扣，你要在 ' + dtLabel(pc.ds, pc.t) + ' 前送出整團。',
+      'Latest ' + dtLabel(lat.slice(0, 10), lat.slice(11)) + ' (2 hours before pickup). For the pre-order discount, send the group order by ' + dtLabel(pc.ds, pc.t) + '.');
   };
   $('gnDay').onchange = times; $('gnTime').onchange = dls;
-  [].forEach.call(document.querySelectorAll('input[name=gnMode]'), function(r){ r.onchange = function(){ $('gnDeliv').hidden = gnMode() !== '外送'; }; });
+  [].forEach.call(document.querySelectorAll('input[name=gnMode]'), function(r){ r.onchange = function(){
+    $('gnDeliv').hidden = gnMode() !== '外送';
+    var keepD = $('gnDay').value, l = gnDays(gnMode());
+    $('gnDay').innerHTML = l.map(function(x){ return '<option value="' + esc(x.value) + '">' + esc(x.textContent) + '</option>'; }).join('');
+    if (l.some(function(x){ return x.value === keepD; })) $('gnDay').value = keepD;
+    times();
+  }; });
   var me2 = lsGet('me') || {}; if ($('gnAddr')){ $('gnAddr').value = me2.addr || ''; if (me2.dist) $('gnDist').value = me2.dist; }
   times();
   showSheet();
   $('gnCancel').onclick = closeSheet;
   $('gnGo').onclick = function(){
     var err = function(m){ $('gnErr').hidden = !m; $('gnErr').textContent = m; };
-    var b = { type: 'group-new', name: $('gnName').value.trim(), tel: $('gnTel').value.trim(), day: $('gnDay').value, time: $('gnTime').value, deadline: $('gnDl').value };
+    var b = { type: 'group-new', name: $('gnName').value.trim(), tel: $('gnTel').value.trim(), day: $('gnDay').value, time: $('gnTime').value, deadline: $('gnDlDay').value + ' ' + ($('gnDlTime').value || '').slice(0, 5) };
     if (!b.name) return err(T('請填你的名字。', 'Please enter your name.'));
     var gm = gnMode(), ga = $('gnAddr') ? $('gnAddr').value.trim() : '';
     if (gm === '外送' && !ga) return err(T('外送要填地址。', 'Please enter a delivery address.'));
     if (String(b.tel).split(/#|分機|轉|ext/i)[0].replace(/\D/g, '').length < 8) return err(T('請留一支電話（手機或市話加區碼）。', 'Please leave a phone number.'));
     if (!b.day || !b.time) return err(T('這幾天沒有可預訂的時段，請直接打 ', 'No time slots available — please call ') + S.phone);
-    if (!b.deadline) return err(T('時間太趕了，請選晚一點的取餐時間。', 'Too soon — please pick a later pickup time.'));
+    if (!/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}$/.test(b.deadline)) return err(T('請選大家幾點前點好。', 'Please set the order-by time.'));
+    if (b.deadline > grpLatest(b.day, b.time)) return err(T('點餐截止最晚要在取餐前 2 小時（' + dtLabel(grpLatest(b.day, b.time).slice(0, 10), grpLatest(b.day, b.time).slice(11)) + '）。', 'The order-by time must be at least 2 hours before pickup.'));
+    if (b.deadline <= grpNowS()) return err(T('截止時間已經過了，請選晚一點，或把取餐時間往後選。', 'That time has passed — pick a later time.'));
     var go = $('gnGo'); go.disabled = true; go.textContent = T('開團中…', 'Creating…');
     grpPost(b).then(function(r){
       if (!r.ok){ go.disabled = false; go.textContent = T('開團', 'Create'); return err(srv(r.error)); }
