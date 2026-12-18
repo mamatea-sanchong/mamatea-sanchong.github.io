@@ -166,6 +166,7 @@ body.grp-member .slip > :not(h3):not(#lines):not(#grpNameField):not(#formErr):no
 .hint{font-size:13px;color:var(--muted);margin-top:8px}
 .hint.err{color:var(--err)}
 .hp{position:absolute;left:-9999px}
+.chk{display:flex;align-items:center;gap:8px;font-size:15px;color:var(--ink);cursor:pointer;margin:6px 0 14px}.chk input{width:18px;height:18px;margin:0;accent-color:var(--leaf,#3e5b45)}
 
 /* info */
 .rules{display:grid;gap:14px}
@@ -369,6 +370,11 @@ section .sec-h h2::before{width:.78em;height:.78em;border-radius:0;vertical-alig
       <div class="hint" id="dayHint" hidden style="margin:-4px 0 12px"></div>
       <div class="field"><label for="code" data-en="Promo code (optional)">優惠碼（選填）</label><input id="code" autocomplete="off" autocapitalize="characters"></div>
       <div class="field"><label for="note" data-en="Notes (optional)">備註（選填）</label><textarea id="note" rows="2" placeholder="例：分兩袋裝、到了打電話" data-en-ph="e.g. split into two bags, call on arrival"></textarea></div>
+      <div id="taxBox" style="display:none"><label class="chk" for="needTax"><input type="checkbox" id="needTax"><span data-en="I need a company tax ID on the e-invoice">發票要打統編</span></label>
+      <div id="taxFields" hidden><div class="row2">
+        <div class="field"><label for="taxId" data-en="Tax ID (8 digits)">統一編號（8 碼）</label><input id="taxId" inputmode="numeric" maxlength="8" autocomplete="off" placeholder="12345678"></div>
+        <div class="field"><label for="taxTitle" data-en="Company name (optional)">公司抬頭（選填）</label><input id="taxTitle" maxlength="60" autocomplete="organization"></div>
+      </div></div></div>
       <div class="field"><label for="bags" data-en="Plastic bags ($1 each, 0 if none)">塑膠袋（$1／個，不需要填 0）</label><div class="qty"><button type="button" id="bMinus" aria-label="減少">−</button><input id="bags" type="number" inputmode="numeric" min="0" max="99" value="0" aria-label="塑膠袋數量"><button type="button" id="bPlus" aria-label="增加">+</button></div></div>
       <input class="hp" id="website" tabindex="-1" autocomplete="off" aria-hidden="true">
       <div class="hint err" id="formErr" hidden></div>
@@ -923,6 +929,15 @@ function updBtn(){
 $('slip').addEventListener('input', updBtn);
 
 /* ---------- submit ---------- */
+// 統一編號檢查碼（財政部 2023 起的規則：加總能被 5 整除；第 7 碼是 7 時，加總 +1 能被 5 整除也算對）
+function TAXON(){ return $('needTax').checked && $('taxBox').style.display !== 'none'; }
+function taxIdOk(v){
+  if (!/^\d{8}$/.test(v)) return false;
+  var w = [1,2,1,2,1,2,4,1], sum = 0;
+  for (var i = 0; i < 8; i++){ var p = +v[i] * w[i]; sum += Math.floor(p / 10) + p % 10; }
+  return sum % 5 === 0 || (v[6] === '7' && (sum + 1) % 5 === 0);
+}
+$('needTax').onchange = function(){ $('taxFields').hidden = !this.checked; if (this.checked && !$('taxId').value) $('taxId').focus(); };
 function isMobile(v){ return /^09/.test(String(v).replace(/[\s\-]/g,'')); }
 function collect(){
   var m = mode();
@@ -938,6 +953,7 @@ function collect(){
     day: $('day').value, dayLabel: $('day').value ? dayLabelZh($('day').value) : '', time: $('time').value,
     dayLabelEn: $('day').value ? $('day').options[$('day').selectedIndex].dataset.l : '',
     promoEn: deal ? deal.titleEn : '', promoDetailEn: deal ? deal.detailEn : [],
+    taxId: TAXON() ? $('taxId').value.replace(/\D/g, '') : '', taxTitle: TAXON() ? $('taxTitle').value.trim().slice(0, 60) : '',
     lang: LANG, note: $('note').value.trim(), website: $('website').value };
 }
 // 錯誤訊息顯示在出錯的欄位下面，並捲到那個欄位；客人一修改就消失
@@ -964,6 +980,7 @@ function validate(o){
   o.tel = [o.mobile, o.landline].filter(Boolean).join(' ／ ');
   if (!o.day || !o.time) return T('這幾天沒有可預訂的時段，請直接打訂購專線。', 'No time slots available in the next few days — please call us.');
   if (o.mode !== '自取' && !o.addr){ errAt = 'addr'; return T('外送要填地址。', 'Please enter a delivery address.'); }
+  if (TAXON() && !taxIdOk(o.taxId)){ errAt = 'taxId'; return T('統一編號好像不對，請再確認一次（8 碼數字）。', 'That tax ID doesn\'t look right — please check the 8 digits.'); }
   errAt = '';
   return '';
 }
@@ -982,6 +999,7 @@ function orderText(o, no, lang){
     (o.promoDetail || []).forEach(function(d){ L.push('　' + d); });
   }
   L.push('共 ' + o.items.reduce(function(s,l){ return s+l.qty; },0) + ' 杯，合計 $' + o.total);
+  if (o.taxId) L.push('統編：' + o.taxId + (o.taxTitle ? '　' + o.taxTitle : ''));
   if (o.note) L.push('備註：' + o.note);
   return L.join('\n');
 }
@@ -997,6 +1015,7 @@ function receiptHtml(o, no){
   if (o.bags) h += r(T('塑膠袋 ×', 'Plastic bags ×') + o.bags, '', money(o.bagFee));
   if (o.discount) h += r(T('優惠：', 'Discount: ') + esc(T(o.promo, o.promoEn || o.promo)), '', '−' + money(o.discount));
   h += r(T('共 ' + cupsN + ' 杯', cupsN + (cupsN === 1 ? ' cup' : ' cups')), '', money(o.total), 'tot');
+  if (o.taxId) h += r(T('統編：', 'Tax ID: ') + esc(o.taxId) + (o.taxTitle ? '　' + esc(o.taxTitle) : ''));
   if (o.note) h += r(T('備註：', 'Notes: ') + esc(o.note));
   return '<div class="rc">' + h + '</div>';
 }
@@ -1020,6 +1039,7 @@ function orderTextEn(o, no){
   }
   var n = o.items.reduce(function(s,l){ return s+l.qty; },0);
   L.push(n + (n===1?' cup':' cups') + ', total $' + o.total);
+  if (o.taxId) L.push('Tax ID: ' + o.taxId + (o.taxTitle ? '  ' + o.taxTitle : ''));
   if (o.note) L.push('Notes: ' + o.note);
   return L.join('\n');
 }
@@ -1104,7 +1124,7 @@ function showDone(o, r){
 }
 
 /* ---------- 記住客人資料、購物車（只存在這支手機） ---------- */
-var ME_KEYS = ['name','tel','tel2','addr','company'];
+var ME_KEYS = ['name','tel','tel2','addr','company','taxId','taxTitle'];
 function lsGet(k){ try { return JSON.parse(localStorage.getItem(k) || 'null'); } catch(e){ return null; } }
 function lsSet(k, v){ try { if (v == null) localStorage.removeItem(k); else localStorage.setItem(k, JSON.stringify(v)); } catch(e){} }
 function loadMe(){
@@ -1113,18 +1133,20 @@ function loadMe(){
   if (!$('tel').value && m.tel2) $('tel').value = m.tel2;
   if (m.mode === '外送' && !S.deliveryOff) $('modeDelivery').checked = true;
   if (m.dist) $('dist').value = m.dist;
+  if (m.taxId){ $('needTax').checked = true; $('taxFields').hidden = false; }
   showMine();
 }
 function saveMe(o){
   var m = lsGet('me') || {};
   m.name = o.name; m.tel = o.mobile; m.tel2 = o.landline; m.mode = o.mode;
   if (o.addr){ m.addr = o.addr; m.company = o.company; m.dist = $('dist').value; }
+  m.taxId = o.taxId; m.taxTitle = o.taxTitle;   // 這次沒勾統編，下次也不要自動帶
   lsSet('me', m);
 }
 function showMine(){
   var el = $('mineNote'); el.hidden = false;
   el.innerHTML = T('已帶入上次填的資料（只存在這支手機）。', 'Filled in from your last order (saved only on this phone). ') + '<button type="button" id="mineClear">' + T('清除','Clear') + '</button>';
-  $('mineClear').onclick = function(){ lsSet('me', null); ME_KEYS.forEach(function(k){ $(k).value = ''; }); el.hidden = true; refresh(); };
+  $('mineClear').onclick = function(){ lsSet('me', null); ME_KEYS.forEach(function(k){ $(k).value = ''; }); $('needTax').checked = false; $('taxFields').hidden = true; el.hidden = true; refresh(); };
 }
 function saveCart(){ if (GID) return; lsSet('cart', cart.length ? { t: Date.now(), cart: cart } : null); }
 function loadCart(){
@@ -1205,7 +1227,7 @@ var SRV_EN = {
   '找不到這個揪團，請跟主揪確認連結': 'Group order not found — please check the link with the organizer', '揪團連結不正確': 'invalid group link',
   '主揪已經送出訂單了，要加點請找主揪': 'The organizer has already placed the order — ask them to add anything',
   '加點時間已經截止，要加點請找主揪': 'Ordering is closed — ask the organizer to add anything', '這團已經結束了': 'This group order has ended',
-  '請填您的名字': 'please enter your name', '飲料內容不正確，請重新整理網頁再點': 'invalid drinks, please reload and try again',
+  '請填您的名字': 'please enter your name', '統一編號格式不對': 'invalid tax ID', '飲料內容不正確，請重新整理網頁再點': 'invalid drinks, please reload and try again',
   '這團人數已滿，請找主揪': 'this group is full, please ask the organizer', '剛剛開了好幾團，請稍等幾分鐘再開': 'too many groups just now, please wait a few minutes', '現在太多人在點，請稍等幾分鐘再試': 'too busy right now, please try again in a few minutes', '找不到您之前點的，請重新整理網頁': 'your earlier drinks were not found, please reload'
 };
 function itemsEn(txt){
@@ -1359,10 +1381,15 @@ function renderPause(){
 var GID = (location.search.match(/[?&]g=([A-Za-z0-9]{6,12})/) || [])[1] || '';
 var GKEY = '', GME = null, GRP = null, GSUBMIT = false, GERR = '', GCALC = false, GRP_READY = false;
 // 後端（Code.gs）還沒更新成有揪團的版本時，不顯示「揪團訂」，避免開團失敗。新版查不存在的團會回 error，舊版不會
+// 問一下後台是哪一版：新版 Code.gs 部署好之前，揪團入口、統編欄位都先不出現（避免資料送出去卻沒存到）
 (function(){
-  if (GID || !S.orderEndpoint || S.groupOrder === false) return;
+  if (!S.orderEndpoint) return;
   fetch(S.orderEndpoint + '?a=group&g=check000').then(function(r){ return r.json(); })
-    .then(function(r){ if (r && r.ok === false && r.error){ GRP_READY = true; renderGrp(); } }).catch(function(){});
+    .then(function(r){
+      if (!r || r.ok !== false || !r.error) return;
+      if (r.v >= 2) $('taxBox').style.display = '';
+      if (!GID && S.groupOrder !== false){ GRP_READY = true; renderGrp(); }
+    }).catch(function(){});
 })();
 (function(){
   if (!GID) return;

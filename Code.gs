@@ -34,8 +34,8 @@ var MIN_LEAD = 15;   // 後端最後一道關：取餐時間至少要比現在�
 
 var SHEET_NAME = '訂單';
 var HEADERS = ['訂單編號', '下單時間', '取餐方式', '日期', '時間', '姓名', '電話', '公司', '地址', '距離',
-               '品項', '杯數', '金額', '備註', 'LINE 通知', '處理狀態', '接單時間', '查詢碼', '優惠', '原因', '列印'];
-var COL_NOTE = 14, COL_NOTIFY = 15, COL_STATUS = 16, COL_TIME = 17, COL_TOKEN = 18, COL_PROMO = 19, COL_REASON = 20, COL_PRINTED = 21;
+               '品項', '杯數', '金額', '備註', 'LINE 通知', '處理狀態', '接單時間', '查詢碼', '優惠', '原因', '列印', '統編'];
+var COL_NOTE = 14, COL_NOTIFY = 15, COL_STATUS = 16, COL_TIME = 17, COL_TOKEN = 18, COL_PROMO = 19, COL_REASON = 20, COL_PRINTED = 21, COL_TAX = 22;
 var NCOL = HEADERS.length;
 var STATUSES = ['已接單', '無法接單', '已完成', '已取消'];
 var REASONS = ['品項售完', '這個時段太滿', '超出外送範圍', '今天臨時公休'];
@@ -56,7 +56,7 @@ function doGet(e) {
   if (q.a === 'cancel') return json_(customerCancel(q.no, q.t));
   if (q.a === 'print') return json_(printQueue_(q.k));
   if (q.a === 'printed') return json_(markPrinted_(q.k, q.no));
-  if (q.a === 'group') return json_(groupGet(q.g, q.k));
+  if (q.a === 'group') { var gr = groupGet(q.g, q.k); gr.v = 2; return json_(gr); }   // v：後台版本，網站用來判斷新功能（統編）能不能開
   return json_({ ok: true, service: '神農店訂單' });
 }
 
@@ -100,7 +100,7 @@ function submitOrder(o) {
     // 客人打的字一律用 safe_ 包起來，開頭是 = + - @ 也不會被試算表當成公式
     sheet.appendRow([orderNo, now, safe_(o.mode), o.day, o.time, safe_(o.name, 40), "'" + String(o.tel).slice(0, 60), safe_(o.company, 60),
                      safe_(o.addr, 200), safe_(o.dist, 30), safe_(itemsTxt, 5000), cups, Number(o.total), safe_((grp ? '【揪團 ' + o.gid + '】' : '') + (o.note || ''), 500),
-                     '通知中', '', '', token, safe_(promo.trim(), 200), '', '']);
+                     '通知中', '', '', token, safe_(promo.trim(), 200), '', '', taxTxt_(o)]);
     row = sheet.getLastRow();
     if (grp) grp.sheet.getRange(grp.row, G.STATUS + 1, 1, 2).setValues([['已送出', orderNo]]);
   } finally {
@@ -111,6 +111,9 @@ function submitOrder(o) {
   sheet.getRange(row, COL_NOTIFY).setValue(via === 'line' ? '已通知' : via === 'email' ? '已寄 Email' : '未通知');
   return { ok: true, orderNo: orderNo, notified: !!via, token: token };
 }
+
+/** 統編欄：12345678　公司抬頭（統編前面加 ' 才不會被試算表吃掉開頭的 0） */
+function taxTxt_(o) { return o.taxId ? "'" + String(o.taxId).slice(0, 8) + (o.taxTitle ? '　' + safe_(o.taxTitle, 60).replace(/^'/, '') : '') : ''; }
 
 /** 存進試算表的文字：開頭是 = + - @ 的前面加 '，避免被當成公式；順便限制長度 */
 function safe_(s, max) {
@@ -147,6 +150,7 @@ function checkOrder_(o) {
   if (!o.name || !o.tel) return '請填姓名和電話';
   if (String(o.tel).length > 60 || String(o.tel).replace(/\D/g, '').length < 8) return '電話格式不對';
   if (o.mode !== '自取' && !o.addr) return '外送要填地址';
+  if (o.taxId && !/^\d{8}$/.test(String(o.taxId))) return '統一編號格式不對';
   var sum = o.items.reduce(function (s, l) {
     return s + Math.max(0, Number(l.unit) || 0) * Math.max(0, Math.min(99, Number(l.qty) || 0));
   }, 0);
@@ -194,6 +198,7 @@ function orderCard_(o, no) {
   if (o.discount) body.push(T('優惠：' + (o.promo || '優惠') + '　−$' + o.discount, { size: 'sm', color: '#3e5b45', margin: 'md' }));
   if (o.code) body.push(T('優惠碼：' + o.code, { size: 'sm', color: '#3e5b45' }));
   body.push(T('共 ' + cups + ' 杯　合計 $' + o.total, { weight: 'bold', size: 'lg', margin: 'md' }));
+  if (o.taxId) body.push(T('🧾 發票統編 ' + o.taxId + (o.taxTitle ? '　' + o.taxTitle : ''), { color: '#a8322a', weight: 'bold', margin: 'md' }));
   if (o.note) body.push(T('📝 客人備註：' + o.note, { color: '#a8322a', weight: 'bold', margin: 'md' }));
   if (o.addr) body.push(T('📍 ' + (o.company ? o.company + '　' : '') + o.addr + '（' + o.dist + '）', { size: 'sm', margin: 'md' }));
   var staffUrl = staffUrl_(no);
@@ -230,6 +235,7 @@ function orderMail_(o, no) {
     (o.discount ? '優惠：' + (o.promo || '優惠') + '　−$' + o.discount + '\n' : '') +
     (o.code ? '優惠碼：' + o.code + '\n' : '') +
     '共 ' + cups + ' 杯　合計 $' + o.total + '\n' +
+    (o.taxId ? '🧾 發票統編 ' + o.taxId + (o.taxTitle ? '　' + o.taxTitle : '') + '\n' : '') +
     (o.note ? '📝 客人備註：' + o.note + '\n' : '') + '\n' +
     '✅ 接單：' + setUrl_(no, '已接單') + '\n\n' +
     '🧋 做好了：' + setUrl_(no, '已完成') + '\n\n' +
@@ -498,6 +504,7 @@ function staffPage_(no, key, m) {
     '<div>' + esc_(v[5]) + (v[7] ? '（' + esc_(v[7]) + '）' : '') + '　' + (td ? '<a href="tel:' + td + '">📞 ' + esc_(v[6]) + '</a>' : esc_(v[6])) + '</div>' +
     (v[8] ? '<div>📍 <a target="_blank" href="https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(v[8]) + '">' + esc_(v[8]) + '</a>（' + esc_(v[9]) + '）</div>' : '') +
     '<div class="pre">' + esc_(v[10]) + '\n共 ' + esc_(v[11]) + ' 杯　$' + esc_(v[12]) + (v[COL_PROMO - 1] ? '\n' + esc_(v[COL_PROMO - 1]) : '') + '</div>' +
+    (v[COL_TAX - 1] ? '<div class="note">🧾 發票統編 ' + esc_(v[COL_TAX - 1]) + '</div>' : '') +
     (v[COL_NOTE - 1] ? '<div class="note">📝 客人備註：' + esc_(v[COL_NOTE - 1]) + '</div>' : '') +
     '<div class="st" id="st">' + (st ? '目前狀態：' + esc_(st) + (v[COL_TIME - 1] ? '（' + esc_(v[COL_TIME - 1]) + '）' : '') + (v[COL_REASON - 1] ? '　' + esc_(v[COL_REASON - 1]) : '') : '還沒有人接單') + '</div>' +
     // 已經處理過的單：按鈕先收起來，避免兩個店員重複按
@@ -590,6 +597,7 @@ function todayPage_(d, key) {
       return '<div class="card ' + cls + '" id="c' + esc_(no) + '"><div class="t">' + esc_(v[4]) + ' ' + esc_(v[2]) + '　<span class="small">' + esc_(no) + '</span></div>' +
         '<div>' + esc_(v[5]) + '　' + (td ? '<a href="tel:' + td + '">' + esc_(v[6]) + '</a>' : esc_(v[6])) + (v[8] ? '<br>📍 ' + esc_(v[8]) : '') + '</div>' +
         '<div class="pre">' + esc_(v[10]) + '\n共 ' + esc_(v[11]) + ' 杯　$' + esc_(v[12]) + '</div>' +
+        (v[COL_TAX - 1] ? '<div class="note">🧾 統編 ' + esc_(v[COL_TAX - 1]) + '</div>' : '') +
         (v[COL_NOTE - 1] ? '<div class="note">📝 ' + esc_(v[COL_NOTE - 1]) + '</div>' : '') +
         '<div class="small" id="s' + esc_(no) + '">' + (st ? esc_(st) + ' ' + esc_(v[COL_TIME - 1]) + (v[COL_REASON - 1] ? '　' + esc_(v[COL_REASON - 1]) : '') : '⚠️ 還沒接單') + '</div>' +
         (st === '已取消' || st === '無法接單' || st === '已完成' ? '' : '<div class="row">' +
@@ -699,7 +707,7 @@ function printQueue_(key) {
     if (day < today && Date.now() - placed > PRINT_WITHIN_HOURS * 3600000) return;
     if (['已接單', '已完成'].indexOf(String(v[COL_STATUS - 1]).trim()) < 0) return;   // 店員按了「接單」才印
     out.push({ orderNo: v[0], placed: v[1], mode: v[2], day: v[3], time: v[4], name: v[5], tel: v[6], company: v[7], addr: v[8],
-               dist: v[9], items: v[10], cups: v[11], total: v[12], note: v[COL_NOTE - 1], promo: v[COL_PROMO - 1] });
+               dist: v[9], items: v[10], cups: v[11], total: v[12], note: v[COL_NOTE - 1], promo: v[COL_PROMO - 1], taxId: v[COL_TAX - 1] });
   });
   return { ok: true, orders: out.slice(0, 20) };
 }
