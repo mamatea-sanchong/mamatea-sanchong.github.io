@@ -322,6 +322,17 @@ var GROUP_SHEET = '揪團';
 var GROUP_HEADERS = ['團號', '開團時間', '主揪', '電話', '取餐日', '時間', '加點截止', '主揪碼', '狀態', '訂單編號', '名單'];
 var G = { ID: 0, CREATED: 1, HOST: 2, TEL: 3, DAY: 4, TIME: 5, DEADLINE: 6, KEY: 7, STATUS: 8, ORDER: 9, MEMBERS: 10 };
 var GROUP_MAX_PEOPLE = 60, GROUP_MAX_LINES = 20;
+// 防灑：RATE_WINDOW 分鐘內，同一支電話最多開 2 團、全站最多開 6 團；同一團最多改 60 次、全站加點最多 200 次
+var G_NEW_PER_TEL = 2, G_NEW_ALL = 6, G_JOIN_PER_GROUP = 60, G_JOIN_ALL = 200;
+/** 計數器：key 在 RATE_WINDOW 分鐘內超過 max 次回傳 true（並記下這一次） */
+function overLimit_(key, max) {
+  var c = CacheService.getScriptCache(), now = Date.now(), win = RATE_WINDOW * 60000, list;
+  try { list = JSON.parse(c.get(key) || '[]').filter(function (t) { return now - t < win; }); } catch (e) { list = []; }
+  if (list.length >= max) return true;
+  list.push(now);
+  c.put(key, JSON.stringify(list), RATE_WINDOW * 60);
+  return false;
+}
 var GROUP_ACTIONS = {
   'group-new': function (b) { return groupNew(b); },
   'group-join': function (b) { return groupJoin(b); },
@@ -370,6 +381,7 @@ function groupNew(b) {
   var now = groupNowStr_();
   if (b.deadline <= now) return { ok: false, error: '截止時間已經過了，請重新選' };
   if (b.deadline > b.day + ' ' + b.time) return { ok: false, error: '截止時間要比取餐時間早' };
+  if (overLimit_('gn:' + telDigits_(tel), G_NEW_PER_TEL) || overLimit_('gn:all', G_NEW_ALL)) return { ok: false, error: '剛剛開了好幾團，請稍等幾分鐘再開' };
   var lock = LockService.getScriptLock();
   lock.waitLock(10000);
   try {
@@ -398,7 +410,7 @@ function cleanLines_(lines) {
     var l = lines[i] || {}, qty = Math.floor(Number(l.qty) || 0);
     var nm = String(l.name || '').slice(0, 40), opts = String(l.opts || '').slice(0, 120);
     if (!nm || qty < 1 || qty > 30) return null;
-    out.push({ name: nm, opts: opts, qty: qty });
+    out.push({ name: nm.replace(/[<>]/g, ''), opts: opts.replace(/[<>]/g, ''), qty: qty });
   }
   return out;
 }
@@ -406,10 +418,11 @@ function cleanLines_(lines) {
 /** 同事加入（或修改自己點的）：帶 mid + mkey 就是改自己那一筆 */
 function groupJoin(b) {
   if (!b || b.website) return { ok: false, error: '格式不正確' };
-  var name = String(b.name || '').trim().slice(0, 20);
+  var name = String(b.name || '').trim().replace(/[<>]/g, '').slice(0, 20);
   if (!name) return { ok: false, error: '請填你的名字' };
   var lines = cleanLines_(b.lines);
   if (!lines) return { ok: false, error: '飲料內容不正確，請重新整理網頁再點' };
+  if (overLimit_('gj:' + String(b.gid).slice(0, 12), G_JOIN_PER_GROUP) || overLimit_('gj:all', G_JOIN_ALL)) return { ok: false, error: '現在太多人在點，請稍等幾分鐘再試' };
   var lock = LockService.getScriptLock();
   lock.waitLock(10000);
   try {
