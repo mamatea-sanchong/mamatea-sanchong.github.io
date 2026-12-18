@@ -419,7 +419,7 @@ function cleanLines_(lines) {
 function groupJoin(b) {
   if (!b || b.website) return { ok: false, error: '格式不正確' };
   var name = String(b.name || '').trim().replace(/[<>]/g, '').slice(0, 20);
-  if (!name) return { ok: false, error: '請填你的名字' };
+  if (!name) return { ok: false, error: '請填您的名字' };
   var lines = cleanLines_(b.lines);
   if (!lines) return { ok: false, error: '飲料內容不正確，請重新整理網頁再點' };
   if (overLimit_('gj:' + String(b.gid).slice(0, 12), G_JOIN_PER_GROUP) || overLimit_('gj:all', G_JOIN_ALL)) return { ok: false, error: '現在太多人在點，請稍等幾分鐘再試' };
@@ -434,7 +434,7 @@ function groupJoin(b) {
     if (!isHost && !groupOpen_(g)) return { ok: false, error: '加點時間已經截止，要加點請找主揪' };
     var ms = groupMembers_(g), mine = null;
     if (b.mid) ms.forEach(function (m) { if (m.id === b.mid && (m.key === b.mkey || isHost)) mine = m; });
-    if (b.mid && !mine) return { ok: false, error: '找不到你之前點的，請重新整理網頁' };
+    if (b.mid && !mine) return { ok: false, error: '找不到您之前點的，請重新整理網頁' };
     if (!mine && ms.length >= GROUP_MAX_PEOPLE) return { ok: false, error: '這團人數已滿，請找主揪' };
     var at = Utilities.formatDate(new Date(), TZ, 'M/d HH:mm');
     if (mine) { mine.name = name; mine.lines = lines; mine.at = at; }
