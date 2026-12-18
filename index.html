@@ -1637,8 +1637,11 @@ function grpNewSheet(){
     var pc = grpPreCut(ds), def = pc.ds + ' ' + hm(toMin(pc.t) - 60);   // 預設前一天 17:00，留一小時給主揪送出拿預購折扣
     if (def > lat || def <= grpNowS()) def = lat;
     $('gnDlDay').value = def.slice(0, 10); $('gnDlTime').value = def.slice(11);   // 換了取餐時間就重設成建議值
-    $('gnDlHint').textContent = T('最晚 ' + dtLabel(lat.slice(0, 10), lat.slice(11)) + '（取餐前 2 小時）。想拿預購折扣，你要在 ' + dtLabel(pc.ds, pc.t) + ' 前送出整團。',
-      'Latest ' + dtLabel(lat.slice(0, 10), lat.slice(11)) + ' (2 hours before pickup). For the pre-order discount, send the group order by ' + dtLabel(pc.ds, pc.t) + '.');
+    var preOk = new Date() < pc.date;   // 預購折扣的時間已經過了，就不要再叫人「在幾點前送出」
+    $('gnDlHint').textContent = T('最晚 ' + dtLabel(lat.slice(0, 10), lat.slice(11)) + '（取餐前 2 小時）。' +
+        (preOk ? '想拿預購折扣，你要在 ' + dtLabel(pc.ds, pc.t) + ' 前送出整團。' : '預購折扣要在前一天 ' + pc.t + ' 前送出，這個取餐時間已經來不及。'),
+      'Latest ' + dtLabel(lat.slice(0, 10), lat.slice(11)) + ' (2 hours before pickup). ' +
+        (preOk ? 'For the pre-order discount, send the group order by ' + dtLabel(pc.ds, pc.t) + '.' : 'The pre-order discount needs the order sent by ' + pc.t + ' the day before, so it won\'t apply to this time.'));
   };
   $('gnDay').onchange = times; $('gnTime').onchange = dls;
   [].forEach.call(document.querySelectorAll('input[name=gnMode]'), function(r){ r.onchange = function(){
