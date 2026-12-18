@@ -1444,7 +1444,7 @@ function renderGrp(){
   var best = grpBest(), disc = best.ratio, bd = best.deal, hinfo = host ? lsGet('grpHostInfo:' + GID) : null;
   var dl = dtLabel(GRP.deadline.slice(0,10), GRP.deadline.slice(11));
   var h = '<div class="grp" id="grpCard"><h3>👥 ' + T(esc(GRP.host) + ' 的揪團', esc(GRP.host) + '\'s group') + '</h3>' +
-    '<div class="meta"><b>' + esc(dtLabel(GRP.day, GRP.time)) + '</b>' + (hinfo && hinfo.mode === '外送' ? T(' 外送到 ', ' delivered to ') + esc(hinfo.addr) : host ? T(' 到店取', ' pickup') : T(' 取飲料', '')) + '<br>' + esc(dl) + T(' 前點好', ' order by') + '</div>';
+    '<div class="meta"><b>' + esc(dtLabel(GRP.day, GRP.time)) + '</b>' + (hinfo && hinfo.mode === '外送' ? T(' 外送到 ', ' delivered to ') + esc(hinfo.addr) : host ? T(' 到店取', ' pickup') : T(' 取飲料', ' drinks ready')) + '<br>' + esc(dl) + T(' 前點好', ' order by') + '</div>';
   // 步驟：主揪 ① 開團 ② 邀同事 ③ 送出；參團 ① 點飲料 ② 填名字送出 ③ 等主揪送出、到店取
   var stepNow = host ? (st === '已送出' ? 4 : GSUBMIT || st === '已截止' ? 3 : 2) : (st === '已送出' ? 4 : mine ? 3 : cart.length ? 2 : 1);
   var stepTx = host ? [T('開團', 'Start'), T('邀同事來點', 'Invite'), T('送出整團', 'Send')]
