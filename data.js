@@ -42,7 +42,7 @@ window.SITE = {
       en: 'Feb 3 (Wed) is our last day before the Lunar New Year break. Closed Feb 4–10, back on Feb 11 (Thu).' },
     { date: '2027-01-15', until: '2027-01-29', text: '1/18 起雙杯 99 恢復。1/18–1/29 尾牙、拜拜、團購：前一天 18:00 前預購滿 10 杯，整筆 85 折，全品項可混搭。',
       en: '2 drinks for $99 is back from Jan 18. Jan 18–29: order 10+ cups of anything by 6 PM the day before for 15% off the whole order.' },
-    { date: '2027-01-01', until: '2027-01-16', text: '開店一週年，謝謝你。1/4–1/16 週年慶，原茶買一送一：原茶全品項任搭，買幾杯送幾杯，送價低的那杯。這兩週雙杯 99 暫停，1/18 恢復。',
+    { date: '2027-01-01', until: '2027-01-16', text: '開店一週年，謝謝您。1/4–1/16 週年慶，原茶買一送一：原茶全品項任搭，買幾杯送幾杯，送價低的那杯。這兩週雙杯 99 暫停，1/18 恢復。',
       en: 'We turn one — thank you! Jan 4–16: pure tea buy one get one free, mix any pure teas, no limit (the cheaper cup is free). 2 drinks for $99 pauses these two weeks and returns Jan 18.' },
     { date: '2026-12-29', until: '2027-01-01', text: '1/1（五）元旦公休一天，1/2（六）照常營業。',
       en: 'Closed on Jan 1 (Fri). Open as usual on Jan 2.' },
@@ -109,7 +109,7 @@ window.SITE = {
       note: '招牌特調（黃金柳橙綠、蘋果紅茶、蘋果青茶、蜂蜜凍檸檬青茶、甘蔗青茶、檸檬愛玉、檸檬愛玉紅茶、冬瓜檸檬愛玉）、奶蓋系列（7 款）任選兩杯 99 元，可混搭，加料另計。',
       en: { title: '2 drinks for $99', note: 'Any 2 of our signature specialty teas (Orange Green Tea, Apple Black/Oolong, Honey Jelly Lemon Oolong, Sugarcane Oolong, Lemon Aiyu, Lemon Black Tea Aiyu, Winter Melon Lemon Aiyu) or milk foam teas for $99. Mix and match; toppings extra.' } },
     { title: '週年慶｜原茶買一送一', type: 'bogo', cat: '原茶', start: '2027-01-04', end: '2027-01-16',
-      note: '開店一週年，謝謝你。原茶全品項任搭，買幾杯送幾杯，送價格較低的那杯。',
+      note: '開店一週年，謝謝您。原茶全品項任搭，買幾杯送幾杯，送價格較低的那杯。',
       en: { title: 'Anniversary: Pure tea, buy one get one free', note: 'We turn one — thank you! Mix any pure teas, no limit. In every two cups, the cheaper one is free.' } },
     { title: '雙杯 99', type: 'pair-price', price: 99, start: '2027-01-18', end: '2027-02-03', hideEnd: 1,  // 暫定先跑到 2/3（春節前最後營業日），春節後要繼續就把 end 改掉
       items: PAIR99,
