@@ -34,19 +34,19 @@ window.SITE = {
   orderEndpoint: 'https://script.google.com/macros/s/AKfycbzk2CTeRzCQkpwKTYddIx7swi7cGdcXuW6FDVyTdTAJFWwbbKmS1uHj9znbSvXQ5G1c/exec',
 
   // 公告：最新的放最上面，最多顯示 4 則
-  // 日期還沒到的公告不會顯示，到了當天自動出現（活動公告都排在開始前 2 天）
+  // 日期還沒到的公告不會顯示，到了當天自動出現（活動公告都排在開始前 3 天）
   news: [
-    { date: '2027-02-04', until: '2027-02-10', text: '春節公休 2/4（四）–2/10（三），2/11（四）恢復營業。祝大家新年快樂。',
+    { date: '2027-02-01', until: '2027-02-10', text: '春節公休 2/4（四）–2/10（三），2/11（四）恢復營業。祝大家新年快樂。',
       en: 'Closed Feb 4–10 for the Lunar New Year. Back on Feb 11 (Thu). Happy New Year!' },
     { date: '2027-01-28', until: '2027-02-03', text: '2/3（三）是年前最後營業日，2/4–2/10 春節公休，2/11（四）恢復營業。',
       en: 'Feb 3 (Wed) is our last day before the Lunar New Year break. Closed Feb 4–10, back on Feb 11 (Thu).' },
-    { date: '2027-01-16', until: '2027-01-29', text: '1/18 起雙杯 99 恢復。1/18–1/29 尾牙、拜拜、團購：前一天 18:00 前預購滿 10 杯，整筆 85 折，全品項可混搭。',
+    { date: '2027-01-15', until: '2027-01-29', text: '1/18 起雙杯 99 恢復。1/18–1/29 尾牙、拜拜、團購：前一天 18:00 前預購滿 10 杯，整筆 85 折，全品項可混搭。',
       en: '2 drinks for $99 is back from Jan 18. Jan 18–29: order 10+ cups of anything by 6 PM the day before for 15% off the whole order.' },
-    { date: '2027-01-02', until: '2027-01-16', text: '開店一週年，謝謝你。1/4–1/16 週年慶，原茶買一送一：原茶全品項任搭，買幾杯送幾杯，送價低的那杯。這兩週雙杯 99 暫停，1/18 恢復。',
+    { date: '2027-01-01', until: '2027-01-16', text: '開店一週年，謝謝你。1/4–1/16 週年慶，原茶買一送一：原茶全品項任搭，買幾杯送幾杯，送價低的那杯。這兩週雙杯 99 暫停，1/18 恢復。',
       en: 'We turn one — thank you! Jan 4–16: pure tea buy one get one free, mix any pure teas, no limit (the cheaper cup is free). 2 drinks for $99 pauses these two weeks and returns Jan 18.' },
-    { date: '2026-12-28', until: '2027-01-01', text: '1/1（五）元旦公休一天，1/2（六）照常營業。',
+    { date: '2026-12-29', until: '2027-01-01', text: '1/1（五）元旦公休一天，1/2（六）照常營業。',
       en: 'Closed on Jan 1 (Fri). Open as usual on Jan 2.' },
-    { date: '2026-12-19', until: '2027-01-02', text: '12/21 起每天都有雙杯 99：招牌特調、奶蓋系列任選兩杯 99 元，可混搭，加料另計（原茶、奶茶、鮮奶茶不適用）。週一四第二杯半價 12/19 結束。',
+    { date: '2026-12-18', until: '2027-01-02', text: '12/21 起每天都有雙杯 99：招牌特調、奶蓋系列任選兩杯 99 元，可混搭，加料另計（原茶、奶茶、鮮奶茶不適用）。週一四第二杯半價 12/19 結束。',
       en: 'From Dec 21, every day: any 2 specialty or milk foam teas for $99, mix and match, toppings extra (not for pure tea, milk tea or fresh milk tea). Mon & Thu 2nd-cup-half-price ends Dec 19.' },
     { date: '2026-11-24', until: '2026-12-19', text: '週一、四第二杯半價（11/26–12/19）：可混搭、不限杯數，同一筆訂單裡最便宜的一半杯數半價。',
       en: 'Mon & Thu, 2nd cup half price (Nov 26–Dec 19): mix and match, no limit — the cheapest half of the cups in your order are half price.' },
@@ -64,7 +64,7 @@ window.SITE = {
   firstSlotAfterOpen: {1:0, 2:0, 3:0, 4:0, 5:0, 6:0},  // 開店後幾分鐘開始有取餐時段（0=週日…6=週六）；沒寫的那天＝30 分鐘。週一到五 11:00、週六 12:00 就能取
   sameDayCutoff: {},     // 當天的單最晚幾點前要下，例：{1:'13:00', 4:'13:00'}。沒寫的那天＝取餐時間要比現在晚 leadMinutes 分鐘
   staffUntil: {1:'14:30', 4:'14:30'},  // 店員在店裡到幾點（沒寫的那天＝打烊時間）。網站最晚的取餐／外送時段就到這裡；之後下的單，網站會告訴客人「開店後確認」
-  promoLeadDays: 2,      // 活動開始前幾天，首頁先出現預告卡（公告的上架日在 news 的 date 設定）
+  promoLeadDays: 3,      // 活動開始前幾天，首頁先出現預告卡（公告的上架日在 news 的 date 設定）
   daysAhead: 6,          // 可以預訂幾天後
   deliveryLatest: {1:'14:30', 2:'14:30', 3:'14:30', 4:'14:30', 5:'14:30'},  // 外送最晚送達時間（0=週日…6=週六）；週一到五只到 14:30，週六照營業時間
   deliveryLatestNote: '週一到週五外送只到 14:30，其他時間請提前來電安排；週六照營業時間外送。',
