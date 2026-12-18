@@ -108,6 +108,10 @@ section{padding-block:44px;border-bottom:1px solid var(--rule)}
 .grp .who .acts button{background:none;border:0;color:var(--muted);text-decoration:underline;cursor:pointer;font:inherit;padding:0 0 0 10px}
 .grp .row{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
 .grp .row .btn{flex:1;min-width:140px}
+.grp .steps{display:flex;gap:6px;margin:12px 0 4px;padding:0;list-style:none;font-size:13px}
+.grp .steps li{flex:1;padding:6px 4px;text-align:center;border:1px solid var(--rule);background:var(--sheet);color:var(--muted);line-height:1.35}
+.grp .steps li.on{border-color:var(--indigo);color:var(--indigo);font-weight:600}
+.grp .steps li.done{color:var(--muted)}
 .grp-cta{border:1px dashed var(--indigo);padding:12px 14px;margin:18px 0 0;font-size:14px}
 .grp-cta button{background:none;border:0;padding:0;color:var(--indigo);font:inherit;text-decoration:underline;cursor:pointer;font-weight:600}
 body.grp-member .slip > :not(h3):not(#lines):not(#grpNameField):not(#formErr):not(#demoNote){display:none}
@@ -886,6 +890,7 @@ $('code').addEventListener('input', refresh);
 
 function refresh(){
   renderMenu(); renderLines();
+  if (GID && GRP && !GSUBMIT) renderGrpSteps();
   var t = listSubtotal(), min = minOrder();  // 外送低消一律用原價（任何優惠前）的飲料金額算
   $('bar').hidden = !cart.length || orderingPaused();
   $('tot').textContent = money(total());
@@ -1403,13 +1408,17 @@ function loadGrp(){
 }
 document.addEventListener('visibilitychange', function(){ if (!document.hidden && GID && !GSUBMIT) loadGrp(); });
 
+function renderGrpSteps(){ var o = document.querySelector('#grpCard .steps'); if (o && grpStepKey !== stepKey()) renderGrp(); }
+var grpStepKey = '';
+function stepKey(){ return [!!cart.length, !!grpMine(), GRP && GRP.status, GSUBMIT].join(); }
 function renderGrp(){
+  grpStepKey = GRP ? stepKey() : '';
   var box = $('grpBox'), gm = grpMode();
   document.body.classList.toggle('grp-member', gm === 'member');
   $('grpNameField').style.display = gm === 'member' ? '' : 'none';
   $('grpCta').hidden = !!GID || orderingPaused() || !S.orderEndpoint || S.groupOrder === false;
   $('grpCta').innerHTML = '<b style="color:var(--indigo)">' + T('揪團', 'Group order') + '</b>　' +
-    T('大家各點各的，你一次送出。', 'Everyone picks their own, you send one order. ') + '<button type="button" class="grp-new">' + T('開一團 →', 'Start →') + '</button>';
+    T('① 開團 → ② 傳連結給同事，各點各的 → ③ 你一次送出。', '① Start → ② share the link, everyone picks their own → ③ you send one order. ') + '<button type="button" class="grp-new">' + T('開一團 →', 'Start →') + '</button>';
   if (!GID){ box.innerHTML = ''; return; }
   if (!GRP){ box.innerHTML = '<div class="grp">' + (GERR ? '<p class="hint err" style="margin:0">' + esc(GERR) + '</p>' : T('載入中…', 'Loading…')) + '</div>'; return; }
   var n = grpCups(), p = S.preorder, rate = preRate(GRP.day), pc = grpPreCut(GRP.day), preOk = new Date() < pc.date;
@@ -1418,6 +1427,11 @@ function renderGrp(){
   var dl = dtLabel(GRP.deadline.slice(0,10), GRP.deadline.slice(11));
   var h = '<div class="grp" id="grpCard"><h3>👥 ' + T(esc(GRP.host) + ' 的揪團', esc(GRP.host) + '\'s group') + '</h3>' +
     '<div class="meta"><b>' + esc(dtLabel(GRP.day, GRP.time)) + '</b>' + T(' 到店取', ' pickup') + '<br>' + esc(dl) + T(' 前點好', ' order by') + '</div>';
+  // 步驟：主揪 ① 開團 ② 邀同事 ③ 送出；參團 ① 點飲料 ② 填名字送出 ③ 等主揪送出、到店取
+  var stepNow = host ? (st === '已送出' ? 4 : GSUBMIT || st === '已截止' ? 3 : 2) : (st === '已送出' ? 4 : mine ? 3 : cart.length ? 2 : 1);
+  var stepTx = host ? [T('開團', 'Start'), T('邀同事來點', 'Invite'), T('送出整團', 'Send')]
+                    : [T('點飲料', 'Pick'), T('填名字送出', 'Join'), T('主揪送出', 'Organizer sends')];
+  if (st !== '已取消') h += '<ol class="steps">' + stepTx.map(function(t, i){ var k = i + 1; return '<li class="' + (k < stepNow ? 'done' : k === stepNow ? 'on' : '') + '">' + (k < stepNow ? '✓' : '①②③'.charAt(i)) + ' ' + esc(t) + '</li>'; }).join('') + '</ol>';
   if (GSUBMIT){
     h += '<p style="margin:10px 0 0">' + T('確認下面的時間和電話，按「送出訂單」。', 'Check the time and phone below, then tap "Place order".') + '</p>' +
       '<div class="row"><button type="button" class="btn ghost" id="grpBack">' + T('返回', 'Back') + '</button></div></div>';
@@ -1448,7 +1462,7 @@ function renderGrp(){
   if (host && live){
     // 主揪：邀請同事是主要動作
     h += '<div class="lbl" style="margin-top:14px">' + T('邀同事來點', 'Invite your group') + '</div><div class="row" style="margin-top:6px">' +
-      '<a class="btn line" target="_blank" rel="noopener" href="' + lineHref + '">' + T('傳到 LINE 群組', 'Share to LINE') + '</a>' +
+      '<a class="btn line" target="_blank" rel="noopener" href="' + lineHref + '">' + T('傳到 LINE', 'Share on LINE') + '</a>' +
       '<button type="button" class="btn ghost" id="grpCopy">' + T('複製邀請連結', 'Copy invite link') + '</button></div>';
   } else if (st === '開團中'){
     // 參團的人：先點自己的；邀別人放小字
