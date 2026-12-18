@@ -112,6 +112,12 @@ section{padding-block:44px;border-bottom:1px solid var(--rule)}
 .grp .steps li{flex:1;padding:6px 4px;text-align:center;border:1px solid var(--rule);background:var(--sheet);color:var(--muted);line-height:1.35}
 .grp .steps li.on{border-color:var(--indigo);color:var(--indigo);font-weight:600}
 .grp .steps li.done{color:var(--muted)}
+.pick{display:flex;gap:10px;margin:6px 0 18px}
+.pick button{flex:1;text-align:left;border:1px solid var(--rule);background:var(--sheet);color:var(--ink);font:inherit;padding:12px 14px;cursor:pointer;line-height:1.5}
+.pick button b{display:block;font-size:16px;letter-spacing:.05em}
+.pick button small{display:block;color:var(--muted);font-size:12.5px}
+.pick button.on{border:2px solid var(--amber);padding:11px 13px}
+.pick button.on b{color:var(--amber)}
 .grp-cta{border:1px dashed var(--indigo);padding:12px 14px;margin:18px 0 0;font-size:14px}
 .grp-cta button{background:none;border:0;padding:0;color:var(--indigo);font:inherit;text-decoration:underline;cursor:pointer;font-weight:600}
 body.grp-member .slip > :not(h3):not(#lines):not(#grpNameField):not(#formErr):not(#demoNote){display:none}
@@ -328,10 +334,10 @@ section .sec-h h2::before{width:.78em;height:.78em;border-radius:0;vertical-alig
   <section id="order">
     <div class="sec-h"><h2 data-en="Menu">菜單</h2><span data-en="Tap a drink to add it">Menu · 點選加入訂單</span></div>
     <div id="grpBox"></div>
+    <div class="pick" id="grpCta" style="display:none"></div>
     <div class="cats" id="cats"></div>
     <div id="menu"></div>
     <div class="legend" id="legend"></div>
-    <div class="grp-cta" id="grpCta" hidden></div>
 
     <form class="slip" id="slip" novalidate>
       <h3 data-en="Your order">訂單</h3>
@@ -1416,9 +1422,11 @@ function renderGrp(){
   var box = $('grpBox'), gm = grpMode();
   document.body.classList.toggle('grp-member', gm === 'member');
   $('grpNameField').style.display = gm === 'member' ? '' : 'none';
-  $('grpCta').hidden = !!GID || orderingPaused() || !S.orderEndpoint || S.groupOrder === false;
-  $('grpCta').innerHTML = '<b style="color:var(--indigo)">' + T('揪團', 'Group order') + '</b>　' +
-    T('① 開團 → ② 傳連結給同事，各點各的 → ③ 你一次送出。', '① Start → ② share the link, everyone picks their own → ③ you send one order. ') + '<button type="button" class="grp-new">' + T('開一團 →', 'Start →') + '</button>';
+  $('grpCta').style.display = (GID || orderingPaused() || !S.orderEndpoint || S.groupOrder === false) ? 'none' : '';
+  $('grpCta').innerHTML =
+    '<button type="button" class="on" id="pickSelf"><b>🧋 ' + T('自己訂', 'Just me') + '</b><small>' + T('點好飲料，到店取', 'Pick drinks, pick up at the shop') + '</small></button>' +
+    '<button type="button" class="grp-new"><b>👥 ' + T('揪團訂', 'Group order') + '</b><small>' + T('同事各點各的，你一次送出', 'Everyone picks their own, you send one order') + '</small></button>';
+  $('pickSelf').onclick = function(){ $('cats').scrollIntoView({ block: 'start', behavior: 'smooth' }); };
   if (!GID){ box.innerHTML = ''; return; }
   if (!GRP){ box.innerHTML = '<div class="grp">' + (GERR ? '<p class="hint err" style="margin:0">' + esc(GERR) + '</p>' : T('載入中…', 'Loading…')) + '</div>'; return; }
   var n = grpCups(), p = S.preorder, rate = preRate(GRP.day), pc = grpPreCut(GRP.day), preOk = new Date() < pc.date;
