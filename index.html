@@ -657,7 +657,7 @@ function toast(msg){ var t = $('toast'); t.textContent = msg; t.classList.add('o
 document.addEventListener('keydown', function(e){ if (e.key==='Escape' && !$('sheet').hidden) closeSheet(); });
 
 /* ---------- promotions ---------- */
-function orderDay(){ if (grpMode() === 'member') return GRP.day; return ($('day') && $('day').value) || ymd(new Date()); }
+function orderDay(){ if (GCALC || grpMode() === 'member') return GRP.day; return ($('day') && $('day').value) || ymd(new Date()); }
 function promoOn(p, ds){
   if (p.start && ds < p.start) return false;
   if (p.end && ds > p.end) return false;
@@ -694,7 +694,7 @@ function catOf(name){
 function unitOfLine(l){ return salePrice(l.name, l.base, orderDay()) + l.tops; }
 // 整筆優惠擇一，自動選最划算的
 function bestDeal(){
-  if (grpMode() === 'member') return null;   // 揪團：折扣等主揪整團送出時再算
+  if (grpMode() === 'member' && !GCALC) return null;   // 揪團：個人點的不算折扣，整團一起算（grpBest）
   var ds = orderDay(), sub = subtotal(), n = cups(), code = ($('code') ? $('code').value : '').trim().toUpperCase();
   var deals = [];
   var pctOff = function(rate){ return Math.round(sub * (1 - rate)); };
@@ -749,7 +749,7 @@ function subtotal(){ return cart.reduce(function(s,l){ return s + unitOfLine(l)*
 function listSubtotal(){ return cart.reduce(function(s,l){ return s + (l.base + l.tops)*l.qty; }, 0); }  // 原價（不含任何優惠）
 function cups(){ return cart.reduce(function(s,l){ return s + l.qty; }, 0); }
 function preorderOk(){
-  var p = S.preorder, day = $('day').value;
+  var p = S.preorder, day = GCALC ? GRP.day : $('day').value;
   if (!p || !day || cups() < p.cups) return false;
   var cut = new Date(day + 'T' + p.cutoff + ':00'); cut.setDate(cut.getDate() - 1);
   return new Date() < cut;
@@ -1342,7 +1342,7 @@ function renderPause(){
 }
 /* ---------- 揪團：主揪開團 → 連結傳到 LINE 群組 → 每個人點自己的、留名字 → 主揪一次送出 ---------- */
 var GID = (location.search.match(/[?&]g=([A-Za-z0-9]{6,12})/) || [])[1] || '';
-var GKEY = '', GME = null, GRP = null, GSUBMIT = false, GERR = '';
+var GKEY = '', GME = null, GRP = null, GSUBMIT = false, GERR = '', GCALC = false;
 (function(){
   if (!GID) return;
   var k = (location.search.match(/[?&]k=([a-f0-9]{16})/) || [])[1];
@@ -1416,7 +1416,7 @@ function renderGrp(){
   if (!GRP){ box.innerHTML = '<div class="grp">' + (GERR ? '<p class="hint err" style="margin:0">' + esc(GERR) + '</p>' : T('揪團載入中…', 'Loading group order…')) + '</div>'; return; }
   var n = grpCups(), p = S.preorder, rate = preRate(GRP.day), pc = grpPreCut(GRP.day), preOk = new Date() < pc.date;
   var host = GRP.isHost, mine = grpMine(), st = GRP.status, live = st === '開團中' || (host && st === '已截止');
-  var disc = preOk && n >= p.cups ? rate : 1;
+  var best = grpBest(), disc = best.ratio, bd = best.deal;
   var h = '<div class="grp" id="grpCard"><h3>👥 ' + T(esc(GRP.host) + ' 的揪團', esc(GRP.host) + '\'s group order') + (host ? T('（你是主揪）', ' (you\'re the organizer)') : '') + '</h3>' +
     '<div class="meta">' + T('到店取餐：', 'Pickup at the shop: ') + '<b>' + esc(dtLabel(GRP.day, GRP.time)) + '</b><br>' +
     T('點餐截止：', 'Order by: ') + esc(dtLabel(GRP.deadline.slice(0,10), GRP.deadline.slice(11))) + '</div>';
@@ -1431,9 +1431,11 @@ function renderGrp(){
   else if (st === '已截止') h += '<div class="status wait" style="margin:10px 0 0">' + (host ? T('點餐時間到了。檢查一下大家點的，按「送出整團訂單」。你還是可以幫大家加點或刪除。', 'Time\'s up. Check everyone\'s drinks and send the order. You can still add or remove drinks.') : T('點餐已截止，要加點請直接找主揪。', 'Ordering is closed. Ask the organizer to add anything.')) + '</div>';
   if (st === '開團中' || st === '已截止'){
     h += '<div class="bar2"><i style="width:' + Math.min(100, n / p.cups * 100) + '%"></i></div><div class="hint" style="margin:0">' +
-      (!preOk ? T('目前 ' + n + ' 杯。', n + ' cups so far.') :
-       n >= p.cups ? T('目前 ' + n + ' 杯，滿 ' + p.cups + ' 杯了！主揪在 ' + dtLabel(pc.ds, pc.t) + ' 前送出，整筆打 ' + zhZhe(rate) + '。', n + ' cups — the group gets ' + enOff(rate) + ' if sent by ' + dtLabel(pc.ds, pc.t) + '.')
-                   : T('目前 ' + n + ' 杯，再 ' + (p.cups - n) + ' 杯整筆就打 ' + zhZhe(rate) + '（主揪要在 ' + dtLabel(pc.ds, pc.t) + ' 前送出）。', n + ' cups so far — ' + (p.cups - n) + ' more for ' + enOff(rate) + ' (organizer must send by ' + dtLabel(pc.ds, pc.t) + ').')) + '</div>';
+      T('目前 ' + n + ' 杯。', n + ' cups so far. ') +
+      (bd ? T('現在送出的優惠：' + bd.title + '，整團 −' + money(bd.off) + '。', 'Discount if sent now: ' + bd.titleEn + ', −' + money(bd.off) + '. ') : '') +
+      (preOk && n < p.cups && best.sub * (1 - rate) > (bd ? bd.off : 0) ? T('再 ' + (p.cups - n) + ' 杯就能用預購 ' + zhZhe(rate) + '（主揪要在 ' + dtLabel(pc.ds, pc.t) + ' 前送出）。', (p.cups - n) + ' more cups for the pre-order ' + enOff(rate) + ' (send by ' + dtLabel(pc.ds, pc.t) + ').') :
+       preOk && bd && bd.title.indexOf('預購') === 0 ? T('主揪要在 ' + dtLabel(pc.ds, pc.t) + ' 前送出才有預購折扣。', 'Send by ' + dtLabel(pc.ds, pc.t) + ' to keep the pre-order discount.') : '') +
+      (bd ? '<br>' + T('優惠擇一，網站自動選最划算的。', 'One discount per order — the best one is picked automatically.') : '') + '</div>';
   }
   h += GRP.members.map(function(m){
     var me = mine && m.id === mine.id, sub = grpSub(m), cupsN = m.lines.reduce(function(a,l){ return a + l.qty; }, 0);
@@ -1510,8 +1512,8 @@ function grpJoinSubmit(){
   }).catch(function(){ end(); showErr(T('沒有送出：網路不穩，請再按一次。', 'Not sent — network problem. Please try again.')); });
 }
 
-// 主揪送出：把大家點的合併成一張訂單（同樣的飲料合在一起，標上是誰的），接下來走一般的送出流程
-function grpStartSubmit(){
+// 把大家點的合併（同樣的飲料合在一起，標上是誰的）
+function grpMerged(){
   var merged = [], lost = 0;
   GRP.members.forEach(function(m){ m.lines.forEach(function(l){
     var x = lineFromMenu(l.name, l.opts, l.qty); if (!x){ lost += l.qty; return; }
@@ -1519,6 +1521,18 @@ function grpStartSubmit(){
     var same = merged.filter(function(y){ return y.name === x.name && y.opts === x.opts; })[0];
     if (same){ same.qty = Math.min(99, same.qty + x.qty); same.who += '、' + tag; } else { x.who = tag; merged.push(x); }
   }); });
+  merged.lost = lost;
+  return merged;
+}
+// 整團現在送出的話，網站會自動選哪個優惠（和一般訂單一樣：預購折扣、雙杯、買一送一…擇一，選最划算的）
+function grpBest(){
+  var keep = cart; GCALC = true;
+  try { cart = grpMerged(); var sub = subtotal(), d = bestDeal(); return { sub: sub, deal: d, ratio: sub && d ? (sub - d.off) / sub : 1 }; }
+  finally { cart = keep; GCALC = false; }
+}
+// 主揪送出：合併成一張訂單，接下來走一般的送出流程
+function grpStartSubmit(){
+  var merged = grpMerged(), lost = merged.lost;
   if (!merged.length){ toast(T('還沒有人點', 'No drinks yet')); return; }
   cart = merged; GSUBMIT = true;
   if (!$('name').value.trim()) $('name').value = GRP.host;
@@ -1537,7 +1551,7 @@ function grpStartSubmit(){
 function grpDeadlines(ds, t){
   var now = new Date(), nowS = ymd(now) + ' ' + hm(now.getHours()*60 + now.getMinutes() + 10);
   var prev = new Date(ds + 'T00:00:00'); prev.setDate(prev.getDate() - 1); var pv = ymd(prev);
-  var c = [{ v: pv + ' ' + hm(toMin(S.preorder.cutoff) - 60), tip: T('（建議：你 ' + S.preorder.cutoff + ' 前送出就有預購折扣）', ' (recommended: send by ' + S.preorder.cutoff + ' for the pre-order discount)') },
+  var c = [{ v: pv + ' ' + hm(toMin(S.preorder.cutoff) - 60), tip: T('（建議）', ' (recommended)') },
            { v: pv + ' 12:00', tip: '' }];
   if (t){ c.push({ v: ds + ' ' + hm(Math.max(0, toMin(t) - 120)), tip: '' }); c.push({ v: ds + ' ' + hm(Math.max(0, toMin(t) - 60)), tip: '' }); }
   var seen = {};
@@ -1556,6 +1570,7 @@ function grpNewSheet(){
     '<div class="row2"><div class="field"><label for="gnDay">' + T('取餐日期', 'Pickup date') + '</label><select id="gnDay">' + opts.map(function(x){ return '<option value="' + esc(x.value) + '">' + esc(x.textContent) + '</option>'; }).join('') + '</select></div>' +
     '<div class="field"><label for="gnTime">' + T('時間', 'Time') + '</label><select id="gnTime"></select></div></div>' +
     '<div class="field"><label for="gnDl">' + T('大家最晚什麼時候點好', 'Everyone orders by') + '</label><select id="gnDl"></select></div>' +
+    '<p class="hint" style="margin:-4px 0 12px">' + T('滿 ' + S.preorder.cups + ' 杯、你在取餐前一天 ' + S.preorder.cutoff + ' 前送出，整筆就有預購折扣。', S.preorder.cups + '+ cups sent by ' + S.preorder.cutoff + ' the day before get the pre-order discount.') + '</p>' +
     '<div class="hint err" id="gnErr" hidden></div>' +
     '<div style="display:flex;gap:10px;margin-top:14px"><button type="button" class="btn ghost" id="gnCancel" style="flex:1">' + T('取消', 'Cancel') + '</button>' +
     '<button type="button" class="btn leaf" id="gnGo" style="flex:2">' + T('開團，拿連結', 'Create & get link') + '</button></div>';
