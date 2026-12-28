@@ -44,6 +44,8 @@ window.SITE = {
       en: '2 drinks for $99 is back from Jan 18. Jan 18–29: order 10+ cups of anything by 6 PM the day before for 15% off the whole order.' },
     { date: '2027-01-01', until: '2027-01-16', text: '開店一週年，謝謝您。1/4–1/16 週年慶，原茶買一送一：原茶全品項任搭，買幾杯送幾杯，送價低的那杯。這兩週雙杯 99 暫停，1/18 恢復。',
       en: 'We turn one — thank you! Jan 4–16: pure tea buy one get one free, mix any pure teas, no limit (the cheaper cup is free). 2 drinks for $99 pauses these two weeks and returns Jan 18.' },
+    { date: '2026-12-28', until: '2026-12-28', text: '今天 12/28（一）臨時公休一天，暫停線上訂購，造成您的不便請見諒。12/29（二）照常營業，也可以先預訂之後的日子。',
+      en: 'We are unexpectedly closed today (Mon, Dec 28), so online ordering is paused for today. Sorry for the inconvenience. Open as usual on Dec 29 (Tue), and you can still pre-order for later days.' },
     { date: '2026-12-29', until: '2027-01-01', text: '1/1（五）元旦公休一天，1/2（六）照常營業。',
       en: 'Closed on Jan 1 (Fri). Open as usual on Jan 2.' },
     { date: '2026-12-18', until: '2027-01-02', text: '12/21 起每天都有雙杯 99：招牌特調、奶蓋系列任選兩杯 99 元，可混搭，加料另計（原茶、奶茶、鮮奶茶不適用）。週一四第二杯半價 12/19 結束。',
@@ -74,6 +76,7 @@ window.SITE = {
   delivery: { baseKm: 2, baseMin: 300, stepPerKm: 100, maxKm: 4 }, // 2 公里內滿 300，每多 1 公里低消 +100；超過 maxKm 不設低消，建議來電確認
   // 公休日：網站不能選這些天取貨／外送。單一天寫日期；連續幾天寫 { start, end }，end 空著表示「還沒決定哪天開工」
   closed: [
+    '2026-12-28',   // 臨時公休
     '2027-01-01',
     { start: '2027-02-04', end: '2027-02-10' },   // 春節公休，2/11 恢復營業
   ],
