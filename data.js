@@ -73,7 +73,7 @@ window.SITE = {
   deliveryLatestNote: '週一到週五外送只到 14:30，其他時間請提前來電安排；週六照營業時間外送。',
   deliveryLatestNoteEn: 'Mon–Fri, delivery runs until 14:30 only — for other times, please call ahead. Saturday deliveries follow regular hours.',
   groupLatest: '14:30',  // 團購／下午茶最晚送達時間
-  delivery: { baseKm: 2, baseMin: 300, stepPerKm: 100, maxKm: 4 }, // 2 公里內滿 300，每多 1 公里低消 +100；超過 maxKm 不設低消，建議來電確認
+  delivery: { baseKm: 2, baseMin: 250, stepPerKm: 100, maxKm: 4 }, // 2 公里內滿 250，每多 1 公里低消 +100；超過 maxKm 不設低消，建議來電確認
   // 公休日：網站不能選這些天取貨／外送。單一天寫日期；連續幾天寫 { start, end }，end 空著表示「還沒決定哪天開工」
   closed: [
     '2026-12-28',   // 臨時公休
