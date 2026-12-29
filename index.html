@@ -287,6 +287,7 @@ section .sec-h h2::before{width:.78em;height:.78em;border-radius:0;vertical-alig
       <div class="cta">
         <a class="btn leaf" href="#order" data-en="Order online">線上訂購</a>
         <a class="btn ghost" id="telBtn" href="#"></a>
+        <a class="btn line" id="lineBtn" href="#" target="_blank" rel="noopener" style="display:none"></a>
       </div>
     </div>
     <div class="vert" id="vert" aria-hidden="true"></div>
@@ -363,6 +364,7 @@ section .sec-h h2::before{width:.78em;height:.78em;border-radius:0;vertical-alig
     <div class="addr">
       <div id="addrTxt"></div>
       <div><a id="mapLink" href="#" target="_blank" rel="noopener" data-en="Open in Google Maps →">在 Google 地圖開啟 →</a></div>
+      <div id="lineRow" style="display:none"></div>
     </div>
   </section>
 
@@ -447,6 +449,15 @@ function renderStatic(){
   $('vert').innerHTML = esc(t[0]) + (t[1] ? '<br><span>' + esc(t[1]) + '</span>' : '');
   $('telBtn').textContent = T('訂購專線 ', 'Call ') + S.phone;
   $('telBtn').href = 'tel:' + S.phone.replace(/\D/g,'');
+  // LINE 聯繫：data.js 填了 lineUrl 才會出現
+  $('lineBtn').style.display = S.lineUrl ? '' : 'none';
+  $('lineRow').style.display = S.lineUrl ? '' : 'none';
+  if (S.lineUrl){
+    $('lineBtn').href = S.lineUrl;
+    $('lineBtn').textContent = T('LINE 聯繫我們', 'Message us on LINE');
+    $('lineRow').innerHTML = T('有任何問題，歡迎您用 LINE 直接問我們', 'Questions? Message us on LINE') + (S.lineId ? T('（' + esc(S.lineId) + '）', ' (' + esc(S.lineId) + ')') : '') +
+      T('：', ': ') + '<a href="' + esc(S.lineUrl) + '" target="_blank" rel="noopener">' + T('加 LINE 好友 →', 'Add us on LINE →') + '</a>';
+  }
   var d = new Date(), h = S.hours[d.getDay()], now = d.getHours()*60 + d.getMinutes();
   if (isClosed(ymd(d))) h = null;
   var on = h && now >= toMin(h[0]) && now < toMin(h[1]);
@@ -1015,6 +1026,7 @@ function showDone(o, r){
     '<p class="pay">' + T('付款：', 'Payment: ') + esc(payText(o.mode)) + '</p>' +
     '<details class="rcpt"' + (r.notified ? '' : ' open') + '><summary>' + T('看訂單明細', 'Order details') + '（' + o.items.reduce(function(n,l){ return n + l.qty; }, 0) + T(' 杯，$', ' cups, $') + o.total + '）</summary>' +
       '<div style="margin-top:12px">' + receiptHtml(o, r.orderNo) + '</div></details>' +
+    (r.notified && S.lineUrl ? '<a class="btn line block" style="margin-top:18px" href="' + esc(S.lineUrl) + '" target="_blank" rel="noopener">' + T('有問題？用 LINE 聯繫我們', 'Questions? Message us on LINE') + '</a>' : '') +
     '<button type="button" class="btn ghost block" style="margin-top:18px" onclick="location.reload()">' + T('回到首頁','Back to home') + '</button></div>';
   window.scrollTo(0,0);
   if (r.token){
