@@ -17,7 +17,7 @@ window.SITE = {
   mapUrl: 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent('新北市三重區五谷王北街45巷19號'),
   phone: '0987-590818',
   lineId: '',            // LINE ID（選填，例：@123abcde），會顯示在「門市資訊」
-  lineUrl: '',           // LINE 加好友連結（例：https://lin.ee/xxxx 或 https://line.me/R/ti/p/@123abcde）。填了，首頁、門市資訊、訂單完成頁就會出現「LINE 聯繫我們」
+  lineUrl: 'https://line.me/ti/p/uGeUBwjvyV',           // LINE 加好友連結（例：https://lin.ee/xxxx 或 https://line.me/R/ti/p/@123abcde）。填了，首頁、門市資訊、訂單完成頁就會出現「LINE 聯繫我們」
 
   // 訂單送到哪裡：Google Apps Script 部署後的網址（…/exec）。空白＝預覽模式，訂單不會送出
   // 暫停線上訂購：填開放日期，這天以前網站只能看菜單、查訂單，不能下單；到了這天自動開放。
