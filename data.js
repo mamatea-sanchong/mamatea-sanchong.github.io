@@ -82,10 +82,11 @@ window.SITE = {
   ],
 
   // 付款方式：顯示在訂單、確認畫面和完成頁
-  payment: '取餐時付款，可用現金、LINE Pay、悠遊付（TWQR）。',
-  paymentEn: 'Pay when you pick up: cash, LINE Pay or EasyWallet (TWQR).',
-  paymentDelivery: '外送到達時付款，可用現金、LINE Pay、悠遊付（TWQR）。',
-  paymentDeliveryEn: 'Pay on delivery: cash, LINE Pay or EasyWallet (TWQR).',
+  // 自取和外送共用 payment 這一句；paymentDelivery 留空，外送就顯示同一句
+  payment: '取餐或外送送達時付款。收現金，門市取餐也可用 LINE Pay、悠遊付（TWQR）。',
+  paymentEn: 'Pay at pickup or on delivery. We accept cash, plus LINE Pay and Easy Wallet (TWQR) for in-store pickup.',
+  paymentDelivery: '',
+  paymentDeliveryEn: '',
 
   preorder: { cups: 10, cutoff: '18:00', rate: 0.9 },              // 前一天 18:00 前預購滿 10 杯打 9 折
 
