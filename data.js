@@ -52,8 +52,8 @@ window.SITE = {
       en: 'From Dec 21, every day: any 2 specialty or milk foam teas for $99, mix and match, toppings extra (not for pure tea, milk tea or fresh milk tea). Mon & Thu 2nd-cup-half-price ends Dec 19.' },
     { date: '2026-11-24', until: '2026-12-19', text: '週一、四第二杯半價（11/26–12/19）：可混搭、不限杯數，同一筆訂單裡最便宜的一半杯數半價。',
       en: 'Mon & Thu, 2nd cup half price (Nov 26–Dec 19): mix and match, no limit — the cheapest half of the cups in your order are half price.' },
-    { date: '2026-11-23', text: '網站外送開放：2 公里內滿 $300 外送。週一到週五外送到 14:30，週六照營業時間；其他時間請提前來電 0987-590818 安排。',
-      en: 'Delivery is now available online: $300 minimum within 2 km. Mon–Fri until 14:30, Saturday during regular hours. For other times, please call 0987-590818.' },
+    { date: '2026-11-23', text: '網站外送開放：2 公里內滿 $250 外送。週一到週五外送到 14:30，週六照營業時間；其他時間請提前來電 0987-590818 安排。',
+      en: 'Delivery is now available online: $250 minimum within 2 km. Mon–Fri until 14:30, Saturday during regular hours. For other times, please call 0987-590818.' },
     { date: '2026-11-19', text: '開放線上訂購：到店自取可以在網站上下單。',
       en: 'Online ordering is open for pickup.' },
     { date: '2026-11-12', text: '前一天 18:00 前預購滿 10 杯，整筆打 9 折。',
@@ -73,7 +73,7 @@ window.SITE = {
   deliveryLatestNote: '週一到週五外送只到 14:30，其他時間請提前來電安排；週六照營業時間外送。',
   deliveryLatestNoteEn: 'Mon–Fri, delivery runs until 14:30 only — for other times, please call ahead. Saturday deliveries follow regular hours.',
   groupLatest: '14:30',  // 團購／下午茶最晚送達時間
-  delivery: { baseKm: 2, baseMin: 300, stepPerKm: 100, maxKm: 4 }, // 2 公里內滿 300，每多 1 公里低消 +100；超過 maxKm 不設低消，建議來電確認
+  delivery: { baseKm: 2, baseMin: 250, stepPerKm: 100, maxKm: 4 }, // 2 公里內滿 250，每多 1 公里低消 +100；超過 maxKm 不設低消，建議來電確認
   // 公休日：網站不能選這些天取貨／外送。單一天寫日期；連續幾天寫 { start, end }，end 空著表示「還沒決定哪天開工」
   closed: [
     '2026-12-28',   // 臨時公休
