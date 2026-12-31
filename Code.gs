@@ -484,10 +484,17 @@ var STAFF_CSS = 'body{font:17px/1.6 -apple-system,"PingFang TC","Noto Sans TC",s
   '.note{background:#f3dfdc;color:#7a231c;font-weight:700;padding:10px 12px;border-radius:8px;margin:8px 0}a{color:#3f5b74}' +
   'button{display:block;width:100%;font:inherit;font-size:20px;padding:15px;border:0;border-radius:10px;margin-top:10px;color:#fff;cursor:pointer}' +
   '.ok{background:#2f6b3a}.no{background:#a33}.done{background:#3f5b74}.ghost{background:#eee;color:#333;font-size:16px;padding:10px}' +
+  '.rs .other button{background:#a33;color:#fff;border:0}.other input{display:block;box-sizing:border-box;width:100%;font:inherit;font-size:18px;padding:12px;margin-top:10px;border:1px solid #a33;border-radius:10px}' +
   '.st{font-size:20px;font-weight:700;margin:14px 0 4px}.rs button{background:#fff;color:#a33;border:1px solid #a33;font-size:17px;padding:11px}' +
   '.card{border:1px solid #ddd;border-left:6px solid #bbb;border-radius:8px;padding:10px 12px;margin:12px 0}.card.s0{border-left-color:#c0392b;background:#fdf3f2}' +
   '.card.s1{border-left-color:#2f6b3a}.card.s2{border-left-color:#999;opacity:.6}.card .t{font-size:20px;font-weight:700}.small{font-size:14px;color:#666}' +
   '.row{display:flex;gap:8px}.row button{font-size:16px;padding:10px;margin-top:8px}.tabs a{display:inline-block;margin-right:14px}table{border-collapse:collapse;width:100%}td{padding:4px 0;border-bottom:1px solid #eee}td:last-child{text-align:right;font-weight:700}';
+
+// 「其他原因」用頁面內的輸入框，不用 prompt()：LINE 內建瀏覽器和 Apps Script 的 iframe 會把 prompt() 擋掉，按了沒反應。
+var OTHER_REASON_ = '<button onclick="this.style.display=\'none\';var d=this.nextElementSibling;d.style.display=\'block\';d.querySelector(\'input\').focus()">其他原因…</button>' +
+  '<div class="other" style="display:none"><input type="text" maxlength="60" placeholder="輸入原因（客人會看到）" enterkeyhint="send" ' +
+  'onkeydown="if(event.key===\'Enter\'){event.preventDefault();this.nextElementSibling.click()}">' +
+  '<button class="no" onclick="var i=this.previousElementSibling,r=i.value.trim();if(r)go(\'無法接單\',r);else{i.focus();i.placeholder=\'請先輸入原因\'}">送出這個原因</button></div>';
 
 // 注意：Apps Script 的網頁是包在 iframe 裡，頁面裡的連結都要開在最外層（<base target="_top">），
 // 不然在 LINE 和手機瀏覽器會出現 ERR_BLOCKED_BY_RESPONSE。
@@ -511,7 +518,7 @@ function staffPage_(no, key, m) {
     // 已接單的單：直接顯示「做好了」，其他按鈕收在「要修改狀態」裡
     (decline ? '<div class="st" style="color:#a33">❌ 無法接單：選一個原因（客人在網站上會看到）</div><div class="rs">' +
       REASONS.map(function (r) { return '<button onclick="go(\'無法接單\',\'' + r + '\')">' + r + '</button>'; }).join('') +
-      '<button onclick="var r=prompt(\'其他原因（客人會看到）\');if(r)go(\'無法接單\',r)">其他原因…</button></div><div id="acts"></div>' :
+      OTHER_REASON_ + '</div><div id="acts"></div>' :
     (st === '已接單' ? '<button class="done" onclick="this.remove();go(\'已完成\')">🧋 做好了（' + (v[2] === '自取' ? '通知客人可以來取' : '已出發外送') + '）</button>' : '') +
     (st ? '<button class="ghost" id="chg" onclick="this.remove();document.getElementById(\'acts\').style.display=\'block\'">要修改狀態</button>' : '') +
     '<div id="acts" style="display:' + (st ? 'none' : 'block') + '">' +
@@ -519,7 +526,7 @@ function staffPage_(no, key, m) {
     '<button class="no" onclick="document.getElementById(\'rs\').style.display=\'block\';this.style.display=\'none\'">❌ 無法接單</button>' +
     '<div class="rs" id="rs" style="display:none"><p class="small">選原因，客人在網站上會看到：</p>' +
     REASONS.map(function (r) { return '<button onclick="go(\'無法接單\',\'' + r + '\')">' + r + '</button>'; }).join('') +
-    '<button onclick="var r=prompt(\'其他原因（客人會看到）\');if(r)go(\'無法接單\',r)">其他原因…</button></div></div>') +
+    OTHER_REASON_ + '</div></div>') +
     '<p class="small" style="margin-top:24px"><a href="' + WEB_URL + '?a=today&k=' + todayKey_() + '">📋 看今天全部訂單</a></p>' +
     '<script>function go(s,r){document.getElementById("st").textContent="處理中…";document.getElementById("acts").style.display="none";' +
     'document.querySelectorAll(".rs").forEach(function(e){e.style.display="none"});window.scrollTo(0,0);' +
