@@ -45,8 +45,8 @@ window.SITE = {
     // 1/4 公休：1/2 起只剩這一行（1/1 那行過期就不顯示）
     { date: '2027-01-02', until: '2027-01-04', text: '1/4（一）公休一天，線上訂購同步暫停，1/5（二）起照常營業。造成不便，敬請見諒。',
       en: "We're closed Mon, Jan 4, and online ordering will be paused that day. We reopen Tue, Jan 5. Sorry for any inconvenience." },
-    { date: '2027-01-01', until: '2027-01-16', text: '開店一週年，謝謝您。1/4–1/16 週年慶，原茶買一送一：原茶全品項任搭，買幾杯送幾杯，送價低的那杯。這兩週雙杯 99 暫停，1/18 恢復。',
-      en: 'We turn one — thank you! Jan 4–16: pure tea buy one get one free, mix any pure teas, no limit (the cheaper cup is free). 2 drinks for $99 pauses these two weeks and returns Jan 18.' },
+    { date: '2027-01-01', until: '2027-01-16', text: '開店一週年，謝謝您。1/5（二）–1/16 週年慶，原茶買一送一：原茶全品項任搭，買幾杯送幾杯，送價低的那杯。這兩週雙杯 99 暫停，1/18 恢復。',
+      en: 'We turn one — thank you! Jan 5 (Tue)–16: pure tea buy one get one free, mix any pure teas, no limit (the cheaper cup is free). 2 drinks for $99 pauses these two weeks and returns Jan 18.' },
     { date: '2026-12-28', until: '2026-12-28', text: '今天 12/28（一）臨時公休一天，暫停線上訂購，造成您的不便請見諒。12/29（二）照常營業，也可以先預訂之後的日子。',
       en: 'We are unexpectedly closed today (Mon, Dec 28), so online ordering is paused for today. Sorry for the inconvenience. Open as usual on Dec 29 (Tue), and you can still pre-order for later days.' },
     // 1/1 和 1/4 公休合成一則；\n 是換行
@@ -118,12 +118,12 @@ window.SITE = {
     { title: '鮮奶茶雙週 每杯折 10 元', type: 'item-price', cat: '鮮奶茶', off: 10, start: '2026-10-28', end: '2026-11-10',
       note: '鮮奶茶全品項，紅玉鮮奶茶 60、桂妃鮮奶茶 55。',
       en: { title: 'Fresh milk tea: $10 off each', note: 'All fresh milk teas.' } },
-    // 12/21 起：雙杯 99 是常態價（取代週一四第二杯半價）。1/4–1/16 週年慶期間暫停，改原茶買一送一，1/18 恢復
+    // 12/21 起：雙杯 99 是常態價（取代週一四第二杯半價）。1/5–1/16 週年慶期間暫停（1/4 公休），改原茶買一送一，1/18 恢復
     { title: '雙杯 99', type: 'pair-price', price: 99, start: '2026-12-21', end: '2027-01-02',
       items: PAIR99,
       note: '招牌特調（黃金柳橙綠、蘋果紅茶、蘋果青茶、蜂蜜凍檸檬青茶、甘蔗青茶、檸檬愛玉、檸檬愛玉紅茶、冬瓜檸檬愛玉）、奶蓋系列（7 款）任選兩杯 99 元，可混搭，加料另計。',
       en: { title: '2 drinks for $99', note: 'Any 2 of our signature specialty teas (Orange Green Tea, Apple Black/Oolong, Honey Jelly Lemon Oolong, Sugarcane Oolong, Lemon Aiyu, Lemon Black Tea Aiyu, Winter Melon Lemon Aiyu) or milk foam teas for $99. Mix and match; toppings extra.' } },
-    { title: '週年慶｜原茶買一送一', type: 'bogo', cat: '原茶', start: '2027-01-04', end: '2027-01-16',
+    { title: '週年慶｜原茶買一送一', type: 'bogo', cat: '原茶', start: '2027-01-05', end: '2027-01-16',
       note: '開店一週年，謝謝您。原茶全品項任搭，買幾杯送幾杯，送價格較低的那杯。',
       en: { title: 'Anniversary: Pure tea, buy one get one free', note: 'We turn one — thank you! Mix any pure teas, no limit. In every two cups, the cheaper one is free.' } },
     { title: '雙杯 99', type: 'pair-price', price: 99, start: '2027-01-18', end: '2027-02-03', hideEnd: 1,  // 暫定先跑到 2/3（春節前最後營業日），春節後要繼續就把 end 改掉
